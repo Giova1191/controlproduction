@@ -1,147 +1,152 @@
 @model DashboardAdmin.Controllers.DashboardViewModel
 @{
-    ViewData["Title"] = "Executive Dashboard";
-    var activeStationsCount = Model.Stations.Count(x => x.ActiveSession != null);
-    var inProd = Model.Stations.Count(x => x.ActiveSession != null && x.ActiveSession.Status == "Produzione");
-    var inPause = Model.Stations.Count(x => x.ActiveSession != null && x.ActiveSession.Status == "Pausa");
-    var totalStations = Model.Stations.Count;
+    ViewData["Title"] = "Command Center MES 4.0";
+    var activeCount = Model.Stations.Count(x => x.ActiveSession != null);
+    var totalCount = Model.Stations.Count;
 }
 
-<div class="dashboard-wrapper">
-    <!-- HEADER -->
-    <div class="row align-items-center mb-5">
-        <div class="col-md-6">
-            <h1 class="display-5 text-white fw-900 mb-1">FACTORY <span class="text-indigo">LIVE</span></h1>
-            <p class="text-white-50 text-uppercase letter-spacing-2 fw-600">Monitoraggio Reale Postazioni Configurate</p>
-        </div>
-        <div class="col-md-6 text-end">
-            <div class="live-clock">
-                <span class="badge-live"><span class="dot"></span> SISTEMA ATTIVO</span>
-                <div id="clock" class="text-white fs-4 fw-bold mt-2"></div>
-            </div>
-        </div>
-    </div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- KPI TILES -->
-    <div class="row g-4 mb-5">
+<div class="mes-dashboard">
+    <!-- TOP BAR STATS -->
+    <div class="row g-3 mb-4">
         <div class="col-md-3">
-            <div class="glass-card kpi-indigo">
-                <div class="kpi-icon-wrapper"><i class="bi bi-rocket-takeoff"></i></div>
-                <div class="kpi-data">
-                    <div class="kpi-main">@inProd</div>
-                    <div class="kpi-title">IN PRODUZIONE</div>
+            <div class="kpi-card glass-glow-indigo">
+                <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
+                <div class="kpi-content">
+                    <span class="kpi-label">Media Ore / Operatore</span>
+                    <h2 class="kpi-value">@Model.AvgHoursPerOperator h</h2>
+                    <span class="kpi-sub text-indigo">Performance odierna</span>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="glass-card kpi-amber">
-                <div class="kpi-icon-wrapper"><i class="bi bi-pause-btn-fill"></i></div>
-                <div class="kpi-data">
-                    <div class="kpi-main">@inPause</div>
-                    <div class="kpi-title">IN PAUSA</div>
+            <div class="kpi-card glass-glow-emerald">
+                <div class="kpi-icon"><i class="bi bi-play-circle"></i></div>
+                <div class="kpi-content">
+                    <span class="kpi-label">In Produzione</span>
+                    <h2 class="kpi-value">@(Model.StatusDistribution.Count > 0 ? Model.StatusDistribution[0] : 0)</h2>
+                    <span class="kpi-sub text-emerald">Operativi ora</span>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="glass-card kpi-emerald">
-                <div class="kpi-icon-wrapper"><i class="bi bi-display-fill"></i></div>
-                <div class="kpi-data">
-                    <div class="kpi-main">@activeStationsCount/@totalStations</div>
-                    <div class="kpi-title">POSTAZIONI OCCUPATE</div>
+            <div class="kpi-card glass-glow-amber">
+                <div class="kpi-icon"><i class="bi bi-pause-circle"></i></div>
+                <div class="kpi-content">
+                    <span class="kpi-label">In Pausa</span>
+                    <h2 class="kpi-value">@(Model.StatusDistribution.Count > 1 ? Model.StatusDistribution[1] : 0)</h2>
+                    <span class="kpi-sub text-amber">In attesa</span>
                 </div>
             </div>
         </div>
         <div class="col-md-3">
-            <div class="glass-card kpi-rose">
-                <div class="kpi-icon-wrapper"><i class="bi bi-check-all"></i></div>
-                <div class="kpi-data">
-                    <div class="kpi-main">@Model.FinishedSessions.Count</div>
-                    <div class="kpi-title">TERMINATI (1H)</div>
+            <div class="kpi-card glass-glow-rose">
+                <div class="kpi-icon"><i class="bi bi-check-all"></i></div>
+                <div class="kpi-content">
+                    <span class="kpi-label">Sessioni Oggi</span>
+                    <h2 class="kpi-value">@Model.AllTodaySessions.Count</h2>
+                    <span class="kpi-sub text-rose">Attività totali</span>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- MONITORAGGIO POSTAZIONI REALI -->
-    <div class="glass-card p-4 mb-5">
-        <h4 class="text-white fw-bold mb-5"><i class="bi bi-cpu-fill me-2 text-indigo"></i>STATO OPERATIVO POSTAZIONI</h4>
-
-        <div class="row g-4">
-            @foreach (var station in Model.Stations)
-            {
-                <div class="col-md-4 col-xl-3">
-                    @if (station.ActiveSession != null)
-                    {
-                        var s = station.ActiveSession;
-                        <div class="modern-op-card @(s.Status == "Produzione" ? "border-emerald shadow-emerald" : "border-amber shadow-amber")">
-                            <div class="op-top">
-                                <div class="op-initial">@s.OperatorName.Substring(0, 1)</div>
-                                <div class="op-meta">
-                                    <div class="op-name">@s.OperatorName</div>
-                                    <div class="station-name text-indigo">@station.Name</div>
-                                    <div class="text-white-50 x-small fw-bold mt-1"><i class="bi bi-pc-display me-1"></i>PC: @s.PcName</div>
-                                </div>
-                            </div>
-                            <div class="op-info-grid mt-3">
-                                <div class="info-box">
-                                    <span>INIZIO</span>
-                                    <strong>@s.LoginTime</strong>
-                                </div>
-                                <div class="info-box highlight">
-                                    <span>SEGNALE</span>
-                                    <strong>@s.LastSignal</strong>
-                                </div>
-                            </div>
-                            <div class="badge @(s.Status == "Produzione" ? "bg-success" : "bg-warning text-dark") w-100 mt-3 py-2">@s.Status.ToUpper()</div>
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="modern-op-card border-secondary opacity-50">
-                            <div class="op-top">
-                                <div class="op-initial bg-dark text-muted"><i class="bi bi-slash-circle"></i></div>
-                                <div class="op-meta">
-                                    <div class="op-name text-muted">Postazione Libera</div>
-                                    <div class="station-name text-white-50">@station.Name</div>
-                                </div>
-                            </div>
-                            <div class="text-center py-4">
-                                <span class="text-white-50 small italic">In attesa di login...</span>
-                            </div>
-                        </div>
-                    }
-                </div>
-            }
-        </div>
-        
-        @if (!Model.Stations.Any())
-        {
-            <div class="text-center py-5">
-                <i class="bi bi-gear-wide-connected text-white-50 fs-1 d-block mb-3 opacity-25"></i>
-                <h5 class="text-white-50">Nessuna postazione configurata nel database.</h5>
-                <a href="/Stations" class="btn btn-sm btn-outline-indigo mt-2">Configura Postazioni</a>
-            </div>
-        }
-    </div>
-
-    <!-- ACTIVITY LOG -->
-    <div class="glass-card p-4">
-        <h6 class="text-white fw-bold mb-4 text-uppercase letter-spacing-1">Activity Log Recent (1h)</h6>
-        <div class="activity-timeline">
-            @foreach (var s in Model.FinishedSessions.OrderByDescending(x => x.LastSignal))
-            {
-                <div class="timeline-step">
-                    <div class="step-icon"><i class="bi bi-check2-circle text-success"></i></div>
-                    <div class="step-content">
-                        <span class="step-time text-indigo">@s.LastSignal</span>
-                        <span class="text-white fw-bold">@s.OperatorName</span>
-                        <span class="text-white-50">ha completato su <strong>@s.Station</strong></span>
-                        @if (!string.IsNullOrEmpty(s.Reason)) {
-                            <span class="badge bg-dark border border-secondary ms-2 text-white-50">@s.Reason</span>
-                        }
+    <div class="row g-4">
+        <!-- LEFT COLUMN: ANALYTICS -->
+        <div class="col-xl-4">
+            <div class="glass-panel p-4 mb-4">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h6 class="text-uppercase text-white-50 letter-spacing-2 mb-1">Andamento Produttività</h6>
+                        <p class="text-white-50 x-small mb-3">Volume di sessioni attivate per ora</p>
                     </div>
                 </div>
-            }
+                <canvas id="prodBarChart" height="180"></canvas>
+            </div>
+            
+            <div class="glass-panel p-4 mb-4">
+                <h6 class="text-uppercase text-white-50 letter-spacing-2 mb-4">Stato Asset Produzione</h6>
+                <div class="d-flex align-items-center justify-content-between">
+                    <div style="width: 140px;">
+                        <canvas id="statusChart"></canvas>
+                    </div>
+                    <div class="status-legend flex-grow-1 ms-3">
+                        <div class="legend-item"><span class="dot bg-emerald"></span> Produzione <span class="ms-auto fw-bold">@(Model.StatusDistribution.Count > 0 ? Model.StatusDistribution[0] : 0)</span></div>
+                        <div class="legend-item"><span class="dot bg-amber"></span> Pausa <span class="ms-auto fw-bold">@(Model.StatusDistribution.Count > 1 ? Model.StatusDistribution[1] : 0)</span></div>
+                        <div class="legend-item"><span class="dot bg-secondary"></span> Libere <span class="ms-auto fw-bold">@(Model.StatusDistribution.Count > 2 ? Model.StatusDistribution[2] : 0)</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel p-4">
+                <h6 class="text-uppercase text-white-50 letter-spacing-2 mb-4">Classifica Operatori (Ore Totali)</h6>
+                <canvas id="topOpsChart" height="200"></canvas>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: REAL TIME MONITOR -->
+        <div class="col-xl-8">
+            <div class="glass-panel p-4 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-5">
+                    <h5 class="text-white fw-bold mb-0"><i class="bi bi-broadcast text-rose me-2"></i>MONITORAGGIO LIVE POSTAZIONI</h5>
+                    <div class="d-flex gap-2">
+                        <button onclick="forceCloseAll()" class="btn btn-danger btn-sm px-3" style="background: linear-gradient(45deg, #ef4444, #b91c1c); border: none; border-radius: 8px;">
+                            <i class="bi bi-stop-fill me-1"></i> TERMINA TUTTO
+                        </button>
+                        <span class="badge bg-dark border border-secondary p-2 d-flex align-items-center">@activeCount / @totalCount ATTIVE</span>
+                    </div>
+                </div>
+
+                <div class="row g-3">
+                    @foreach (var st in Model.Stations) {
+                        <div class="col-md-6 col-lg-4">
+                            @if (st.ActiveSession != null) {
+                                var s = st.ActiveSession;
+                                var isProd = s.Status.Contains("Prod") || s.Status.Contains("Lavorazione");
+                                <div class="station-card @(isProd ? "active-prod" : "active-pause") position-relative">
+                                    <button onclick="forceClose(@s.Id)" class="btn-close-session" title="Termina forzatamente">
+                                        <i class="bi bi-x-circle-fill"></i>
+                                    </button>
+                                    <div class="station-header">
+                                        <div class="station-icon">@s.OperatorName.Substring(0, 1)</div>
+                                        <div class="station-title">
+                                            <div class="op-name">@s.OperatorName</div>
+                                            <div class="st-name text-truncate" style="max-width: 120px;">@st.Name</div>
+                                        </div>
+                                    </div>
+                                    <div class="station-body">
+                                        <div class="stat-row">
+                                            <span class="label">PC:</span>
+                                            <span class="value text-truncate" style="max-width: 100px;">@s.PcName</span>
+                                        </div>
+                                        <div class="stat-row">
+                                            <span class="label">INIZIO:</span>
+                                            <span class="value">@s.LoginTime</span>
+                                        </div>
+                                        <div class="pulse-status mt-3">
+                                            <span class="pulse-dot"></span> @s.Status.ToUpper()
+                                        </div>
+                                    </div>
+                                </div>
+                            } else {
+                                <div class="station-card empty">
+                                    <div class="station-header">
+                                        <div class="station-icon bg-dark text-muted"><i class="bi bi-power"></i></div>
+                                        <div class="station-title">
+                                            <div class="op-name text-muted">Disponibile</div>
+                                            <div class="st-name">@st.Name</div>
+                                        </div>
+                                    </div>
+                                    <div class="station-body text-center py-3">
+                                        <span class="text-white-50 x-small">Nessun operatore loggato</span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -151,70 +156,128 @@
         --indigo: #6366f1;
         --emerald: #10b981;
         --amber: #f59e0b;
-        --bg-main: #030712;
+        --rose: #f43f5e;
+        --glass: rgba(15, 23, 42, 0.9);
     }
 
-    .dashboard-wrapper { padding: 10px; background: var(--bg-main); min-height: 100vh; }
-    .fw-900 { font-weight: 900; }
-    .letter-spacing-2 { letter-spacing: 2px; }
-    .text-indigo { color: var(--indigo); }
-    .text-white-50 { color: rgba(255,255,255,0.5) !important; }
+    .mes-dashboard { padding: 20px; background: #020617; min-height: 100vh; font-family: 'Outfit', sans-serif; }
+    .x-small { font-size: 0.65rem; }
+    
+    .kpi-card { background: var(--glass); border: 1px solid rgba(255,255,255,0.1); border-radius: 20px; padding: 20px; display: flex; align-items: center; gap: 15px; }
+    .kpi-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; color: #fff; }
+    .kpi-value { font-size: 1.5rem; font-weight: 800; color: #fff; margin: 0; }
+    .kpi-label { font-size: 0.65rem; text-transform: uppercase; color: rgba(255,255,255,0.5); font-weight: 700; }
+    
+    .glass-glow-indigo .kpi-icon { background: var(--indigo); box-shadow: 0 0 15px var(--indigo); }
+    .glass-glow-emerald .kpi-icon { background: var(--emerald); box-shadow: 0 0 15px var(--emerald); }
+    .glass-glow-amber .kpi-icon { background: var(--amber); box-shadow: 0 0 15px var(--amber); }
+    .glass-glow-rose .kpi-icon { background: var(--rose); box-shadow: 0 0 15px var(--rose); }
 
-    .glass-card {
-        background: rgba(17, 24, 39, 0.7);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(255,255,255,0.08);
-        border-radius: 24px;
-        box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    .glass-panel { background: var(--glass); border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; }
+
+    .station-card { background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.05); border-radius: 18px; padding: 16px; position: relative; }
+    .btn-close-session { 
+        position: absolute; 
+        top: 10px; 
+        right: 10px; 
+        background: none; 
+        border: none; 
+        color: rgba(244, 63, 94, 0.5); 
+        font-size: 1.2rem; 
+        cursor: pointer; 
+        transition: color 0.2s;
+        padding: 0;
+        z-index: 10;
     }
+    .btn-close-session:hover { color: var(--rose); }
 
-    .kpi-indigo { border-left: 5px solid var(--indigo); padding: 25px; }
-    .kpi-amber { border-left: 5px solid var(--amber); padding: 25px; }
-    .kpi-emerald { border-left: 5px solid var(--emerald); padding: 25px; }
-    .kpi-rose { border-left: 5px solid #ef4444; padding: 25px; }
+    .active-prod { border-top: 4px solid var(--emerald); background: rgba(16, 185, 129, 0.05); }
+    .active-pause { border-top: 4px solid var(--amber); background: rgba(245, 158, 11, 0.05); }
+    .station-card.empty { opacity: 0.4; border-top: 4px solid #334155; }
 
-    .kpi-main { font-size: 2.5rem; font-weight: 900; color: #fff; line-height: 1; }
-    .kpi-title { font-size: 0.7rem; font-weight: 800; color: rgba(255,255,255,0.5); text-transform: uppercase; margin-top: 5px; }
+    .station-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .station-icon { width: 36px; height: 36px; border-radius: 8px; background: var(--indigo); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+    .op-name { color: #fff; font-weight: 700; font-size: 0.85rem; }
+    .st-name { color: var(--rose); font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
 
-    .modern-op-card {
-        background: rgba(255,255,255,0.03);
-        border: 1px solid rgba(255,255,255,0.05);
-        border-radius: 20px;
-        padding: 20px;
-        transition: all 0.3s;
-    }
-    .shadow-emerald { box-shadow: 0 0 15px rgba(16, 185, 129, 0.1); }
-    .shadow-amber { box-shadow: 0 0 15px rgba(245, 158, 11, 0.1); }
-    .border-emerald { border-top: 4px solid var(--emerald); }
-    .border-amber { border-top: 4px solid var(--amber); }
+    .stat-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+    .stat-row .label { font-size: 0.55rem; color: rgba(255,255,255,0.4); font-weight: 800; }
+    .stat-row .value { font-size: 0.7rem; color: #fff; font-weight: 700; }
 
-    .op-top { display: flex; align-items: center; gap: 12px; }
-    .op-initial { width: 42px; height: 42px; background: rgba(99, 102, 241, 0.2); color: var(--indigo); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
-    .op-name { color: #fff; font-weight: 700; font-size: 1rem; }
-    .station-name { font-size: 0.75rem; font-weight: 700; }
+    .pulse-status { font-size: 0.65rem; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+    .active-prod .pulse-dot { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); animation: pulse 1s infinite; }
 
-    .op-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .info-box { background: rgba(0,0,0,0.3); padding: 10px; border-radius: 12px; }
-    .info-box span { display: block; font-size: 0.55rem; color: rgba(255,255,255,0.4); font-weight: 800; margin-bottom: 2px; }
-    .info-box strong { font-size: 0.9rem; color: #fff; }
+    @@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
 
-    .activity-timeline { max-height: 200px; overflow-y: auto; padding-right: 10px; }
-    .timeline-step { display: flex; gap: 15px; align-items: center; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
-    .step-time { font-weight: 800; min-width: 50px; font-size: 0.85rem; }
-
-    .dot { height: 10px; width: 10px; background: var(--emerald); border-radius: 50%; display: inline-block; margin-right: 8px; box-shadow: 0 0 10px var(--emerald); animation: pulse 1.5s infinite; }
-    @@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
-    .btn-outline-indigo { color: var(--indigo); border-color: var(--indigo); }
-    .btn-outline-indigo:hover { background: var(--indigo); color: #fff; }
+    .legend-item { display: flex; align-items: center; color: rgba(255,255,255,0.6); font-size: 0.7rem; margin-bottom: 8px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
 </style>
 
 <script>
-    function updateClock() {
-        const now = new Date();
-        document.getElementById('clock').innerText = now.toLocaleTimeString('it-IT');
+    // Funzioni di chiusura forzata
+    function forceClose(sessionId) {
+        if (!confirm('Vuoi terminare forzatamente questa sessione?')) return;
+        fetch('/Home/ForceCloseSession/' + sessionId, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => { if (data.success) location.reload(); else alert('Errore: ' + data.message); });
     }
-    setInterval(updateClock, 1000);
-    updateClock();
+
+    function forceCloseAll() {
+        if (!confirm('ATTENZIONE: Vuoi terminare TUTTE le sessioni attive?')) return;
+        fetch('/Home/ForceCloseAll', { method: 'POST' })
+            .then(res => res.json())
+            .then(data => { if (data.success) location.reload(); else alert('Errore: ' + data.message); });
+    }
+
+    // BAR CHART: PRODUTTIVITÀ
+    new Chart(document.getElementById('prodBarChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: @Html.Raw(Json.Serialize(Model.HourlyLabels)),
+            datasets: [{
+                data: @Html.Raw(Json.Serialize(Model.HourlyData)),
+                backgroundColor: '#6366f1',
+                borderRadius: 5
+            }]
+        },
+        options: commonOptions
+    });
+
+    // DOUGHNUT: STATO ASSET PRODUZIONE
+    new Chart(document.getElementById('statusChart').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            datasets: [{
+                data: @Html.Raw(Json.Serialize(Model.StatusDistribution)),
+                backgroundColor: ['#10b981', '#f59e0b', '#334155'],
+                borderWidth: 0
+            }]
+        },
+        options: { cutout: '75%', plugins: { legend: { display: false } } }
+    });
+
+    // HORIZONTAL BAR: TOP OPERATORI
+    new Chart(document.getElementById('topOpsChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: @Html.Raw(Json.Serialize(Model.TopOperatorNames)),
+            datasets: [{
+                data: @Html.Raw(Json.Serialize(Model.TopOperatorValues)),
+                backgroundColor: '#f43f5e',
+                borderRadius: 5
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.3)' } },
+                y: { grid: { display: false }, ticks: { color: 'rgba(255,255,255,0.5)', font: { size: 11, weight: 'bold' } } }
+            }
+        }
+    });
 
     setTimeout(function() { location.reload(); }, 5000);
 </script>

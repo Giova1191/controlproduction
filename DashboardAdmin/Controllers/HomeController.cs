@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace DashboardAdmin.Controllers
 {
@@ -22,8 +23,8 @@ namespace DashboardAdmin.Controllers
                 {
                     conn.Open();
 
-                    // 1. Carica TUTTE le postazioni reali configurate
-                    string queryStations = "SELECT Id, Name, Department FROM Stations WHERE IsActive = 1 ORDER BY Name";
+                    // 1. Carica TUTTE le postazioni reali
+                    string queryStations = "SELECT Id, Name, Department, PcName FROM Stations WHERE IsActive = 1 ORDER BY Name";
                     using (SqlCommand cmd = new SqlCommand(queryStations, conn))
                     using (SqlDataReader reader = cmd.ExecuteReader())
                     {
@@ -32,77 +33,155 @@ namespace DashboardAdmin.Controllers
                             model.Stations.Add(new StationStatusViewModel {
                                 Id = reader.GetInt32(0),
                                 Name = reader.GetString(1),
-                                Department = reader.IsDBNull(2) ? "" : reader.GetString(2)
+                                Department = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                                PcName = reader.IsDBNull(3) ? "" : reader.GetString(3)
                             });
                         }
                     }
 
-                    // 2. Carica le sessioni attive e quelle chiuse nell'ultima ora
-                    string querySessions = @"
-                        SELECT OperatorName, Station, LoginTime, LastSignal, Status, IsFinished, Reason, PcName 
-                        FROM Sessions 
-                        WHERE IsFinished = 0 
-                        OR (IsFinished = 1 AND LastSignal >= DATEADD(HOUR, -1, GETDATE()))";
+                    // 2. Carica le sessioni di OGGI con JOIN su Operatori
+                    string queryToday = @"
+                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName 
+                        FROM Sessions s
+                        JOIN Operators o ON s.OperatorId = o.Id
+                        WHERE CAST(s.LoginTime AS DATE) = CAST(GETDATE() AS DATE)";
                     
-                    using (SqlCommand cmd = new SqlCommand(querySessions, conn))
+                    using (SqlCommand cmd = new SqlCommand(queryToday, conn))
                     using (SqlDataReader reader = cmd.ExecuteReader())
                     {
                         while (reader.Read())
                         {
+                            var loginDate = reader.GetDateTime(3);
+                            var logoutDate = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5);
+                            
                             var s = new SessionViewModel
                             {
-                                OperatorName = reader.GetString(0),
-                                Station = reader.GetString(1),
-                                LoginTime = reader.GetDateTime(2).ToString("HH:mm"),
-                                LastSignal = reader.GetDateTime(3).ToString("HH:mm"),
+                                Id = reader.GetInt32(0),
+                                OperatorName = reader.GetString(1),
+                                Station = reader.GetString(2),
+                                LoginTime = loginDate.ToString("HH:mm"),
                                 Status = reader.GetString(4),
-                                IsFinished = reader.GetBoolean(5),
-                                Reason = reader.IsDBNull(6) ? "" : reader.GetString(6),
-                                PcName = reader.IsDBNull(7) ? "" : reader.GetString(7)
+                                IsFinished = logoutDate.HasValue,
+                                PcName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                LoginTimeDate = loginDate,
+                                LogoutTimeDate = logoutDate
                             };
 
-                            if (s.IsFinished) {
-                                model.FinishedSessions.Add(s);
-                            } else {
-                                // Collega la sessione alla postazione corrispondente
+                            if (!s.IsFinished) {
                                 var station = model.Stations.Find(x => x.Name == s.Station);
-                                if (station != null) {
-                                    station.ActiveSession = s;
-                                } else {
-                                    // Se la postazione non è in tabella (es. vecchia o non censita), la aggiungiamo al volo
-                                    model.Stations.Add(new StationStatusViewModel { Name = s.Station, ActiveSession = s });
-                                }
+                                if (station != null) station.ActiveSession = s;
                             }
+                            model.AllTodaySessions.Add(s);
                         }
                     }
+
+                    PrepareAnalytics(model);
                 }
             }
             catch { }
             return View(model);
+        }
+
+        private void PrepareAnalytics(DashboardViewModel model)
+        {
+            model.HourlyLabels.Clear();
+            model.HourlyData.Clear();
+            for (int i = 7; i >= 0; i--)
+            {
+                var hourDate = DateTime.Now.AddHours(-i);
+                model.HourlyLabels.Add($"{hourDate.Hour}:00");
+                model.HourlyData.Add(model.AllTodaySessions.Count(x => x.LoginTimeDate.Hour == hourDate.Hour));
+            }
+
+            model.StatusDistribution = new List<int> {
+                model.Stations.Count(x => x.ActiveSession != null && (x.ActiveSession.Status.Contains("Prod") || x.ActiveSession.Status.Contains("Lavorazione"))),
+                model.Stations.Count(x => x.ActiveSession != null && (x.ActiveSession.Status.Contains("Pausa"))),
+                model.Stations.Count(x => x.ActiveSession == null)
+            };
+
+            var opStats = model.AllTodaySessions
+                .GroupBy(x => x.OperatorName)
+                .Select(g => new { 
+                    Name = g.Key, 
+                    Minutes = g.Sum(s => {
+                        var end = s.LogoutTimeDate ?? DateTime.Now;
+                        return (end - s.LoginTimeDate).TotalMinutes;
+                    })
+                })
+                .OrderByDescending(x => x.Minutes)
+                .Take(5)
+                .ToList();
+
+            model.TopOperatorNames = opStats.Select(x => x.Name).ToList();
+            model.TopOperatorValues = opStats.Select(x => (int)(x.Minutes / 60)).ToList();
+
+            if (opStats.Any())
+                model.AvgHoursPerOperator = Math.Round(opStats.Average(x => x.Minutes / 60.0), 1);
+            else
+                model.AvgHoursPerOperator = 0;
+        }
+
+        [HttpPost]
+        public IActionResult ForceCloseSession(int id)
+        {
+            try {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection"))) {
+                    conn.Open();
+                    string query = "UPDATE Sessions SET LogoutTime = GETDATE(), Status = 'Chiusura Forzata', ReasonLogout = 'Chiusura Forzata' WHERE Id = @id";
+                    using (SqlCommand cmd = new SqlCommand(query, conn)) {
+                        cmd.Parameters.AddWithValue("@id", id);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                return Json(new { success = true });
+            } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
+
+        [HttpPost]
+        public IActionResult ForceCloseAll()
+        {
+            try {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection"))) {
+                    conn.Open();
+                    string query = "UPDATE Sessions SET LogoutTime = GETDATE(), Status = 'Chiusura Forzata', ReasonLogout = 'Chiusura Forzata' WHERE LogoutTime IS NULL";
+                    using (SqlCommand cmd = new SqlCommand(query, conn)) {
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                return Json(new { success = true });
+            } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
         }
     }
 
     public class DashboardViewModel {
         public List<StationStatusViewModel> Stations { get; set; } = new List<StationStatusViewModel>();
         public List<SessionViewModel> FinishedSessions { get; set; } = new List<SessionViewModel>();
+        public List<SessionViewModel> AllTodaySessions { get; set; } = new List<SessionViewModel>();
+        public List<string> HourlyLabels { get; set; } = new List<string>();
+        public List<int> HourlyData { get; set; } = new List<int>();
+        public List<int> StatusDistribution { get; set; } = new List<int> { 0, 0, 0 };
+        public List<string> TopOperatorNames { get; set; } = new List<string>();
+        public List<int> TopOperatorValues { get; set; } = new List<int>();
+        public double AvgHoursPerOperator { get; set; }
     }
 
     public class StationStatusViewModel {
         public int Id { get; set; }
         public string Name { get; set; }
         public string Department { get; set; }
+        public string PcName { get; set; }
         public SessionViewModel ActiveSession { get; set; }
     }
 
-    public class SessionViewModel
-    {
+    public class SessionViewModel {
+        public int Id { get; set; }
         public string OperatorName { get; set; }
         public string Station { get; set; }
         public string LoginTime { get; set; }
-        public string LastSignal { get; set; }
         public string Status { get; set; }
         public bool IsFinished { get; set; }
-        public string Reason { get; set; }
         public string PcName { get; set; }
+        public DateTime LoginTimeDate { get; set; }
+        public DateTime? LogoutTimeDate { get; set; }
     }
 }

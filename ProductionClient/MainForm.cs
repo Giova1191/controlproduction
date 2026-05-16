@@ -10,6 +10,7 @@ namespace ProductionClient
     {
         private System.Windows.Forms.Timer idleTimer;
         private System.Windows.Forms.Timer runtimeTimer;
+        private System.Windows.Forms.Timer checkCommandTimer;
         private System.Diagnostics.Stopwatch productionStopwatch;
         private int idleTimeoutSeconds = 300;
         private int currentIdleTime = 0;
@@ -31,6 +32,7 @@ namespace ProductionClient
         private int operatorId;
         private string operatorName;
         private int currentSessionId = 0;
+        private int stationId = 0;
 
         private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, SetLastError = true)]
@@ -67,6 +69,10 @@ namespace ProductionClient
             runtimeTimer.Interval = 100;
             runtimeTimer.Tick += RuntimeTimer_Tick;
             productionStopwatch = new System.Diagnostics.Stopwatch();
+
+            checkCommandTimer = new System.Windows.Forms.Timer();
+            checkCommandTimer.Interval = 5000;
+            checkCommandTimer.Tick += CheckCommandTimer_Tick;
 
             SetupAdditionalUI();
             EnableDragging(pnlContent);
@@ -131,13 +137,28 @@ namespace ProductionClient
                     {
                         conn.Open();
 
+                    // 0. Chiudi eventuali sessioni rimaste appese su questa postazione/PC
+                    string closeOldQuery = "UPDATE Sessions SET LogoutTime = GETDATE(), Status = 'Recuperata' WHERE (Station = @st OR PcName = @pc) AND LogoutTime IS NULL";
+                    using (SqlCommand cCmd = new SqlCommand(closeOldQuery, conn))
+                    {
+                        cCmd.Parameters.AddWithValue("@st", stationName);
+                        cCmd.Parameters.AddWithValue("@pc", pcName);
+                        cCmd.ExecuteNonQuery();
+                    }
+
                         // Cerca se questo PC ha un nome "logico" assegnato (es. Taglio Laser 1)
-                        string findStationQuery = "SELECT Name FROM Stations WHERE PcName = @pc AND IsActive = 1";
+                        string findStationQuery = "SELECT Id, Name FROM Stations WHERE PcName = @pc AND IsActive = 1";
                         using (SqlCommand fCmd = new SqlCommand(findStationQuery, conn))
                         {
                             fCmd.Parameters.AddWithValue("@pc", pcName);
-                            var res = fCmd.ExecuteScalar();
-                            if (res != null) stationName = res.ToString();
+                            using (SqlDataReader reader = fCmd.ExecuteReader())
+                            {
+                                if (reader.Read())
+                                {
+                                    stationId = reader.GetInt32(0);
+                                    stationName = reader.GetString(1);
+                                }
+                            }
                         }
 
                         // Aggiorna l'etichetta a video con il vero nome PC o la postazione mappata
@@ -152,8 +173,56 @@ namespace ProductionClient
                             cmd.Parameters.AddWithValue("@station", stationName);
                             cmd.Parameters.AddWithValue("@pcName", pcName);
                             currentSessionId = (int)cmd.ExecuteScalar();
+                            checkCommandTimer.Start();
+
+                            // Aggiorna l'attività immediatamente
+                            if (stationId > 0)
+                            {
+                                string hbQuery = "UPDATE Stations SET LastActivity = GETDATE() WHERE Id = @sid";
+                                using (SqlCommand hbCmd = new SqlCommand(hbQuery, conn))
+                                {
+                                    hbCmd.Parameters.AddWithValue("@sid", stationId);
+                                    hbCmd.ExecuteNonQuery();
+                                }
+                            }
                         }
                     }
+            }
+            catch { }
+        }
+
+        private void CheckCommandTimer_Tick(object? sender, EventArgs e)
+        {
+            if (currentSessionId == 0) return;
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
+                {
+                    conn.Open();
+                    string query = "SELECT Status FROM Sessions WHERE Id = @id";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", currentSessionId);
+                        var status = cmd.ExecuteScalar()?.ToString();
+                        if (status == "Chiusura Forzata")
+                        {
+                            checkCommandTimer.Stop();
+                            MessageBox.Show("Sessione terminata forzatamente dal supervisore.", "Sistema", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                            DoLogout();
+                        }
+                        
+                        // Aggiorna l'ultimo segnale della postazione (Heartbeat)
+                        if (stationId > 0)
+                        {
+                            string hbQuery = "UPDATE Stations SET LastActivity = GETDATE() WHERE Id = @sid";
+                            using (SqlCommand hbCmd = new SqlCommand(hbQuery, conn))
+                            {
+                                hbCmd.Parameters.AddWithValue("@sid", stationId);
+                                hbCmd.ExecuteNonQuery();
+                            }
+                        }
+                    }
+                }
             }
             catch { }
         }
@@ -410,7 +479,18 @@ namespace ProductionClient
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (!canClose && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+            if (!canClose && e.CloseReason == CloseReason.UserClosing) 
+            {
+                e.Cancel = true;
+                return;
+            }
+            
+            // Se stiamo chiudendo davvero, assicuriamoci di chiudere la sessione
+            if (currentSessionId != 0 && !isLoggingOut)
+            {
+                CloseSession("Chiusura Applicazione");
+            }
+
             if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
         }
 
