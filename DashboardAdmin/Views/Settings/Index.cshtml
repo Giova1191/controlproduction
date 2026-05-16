@@ -1,0 +1,92 @@
+@{
+    ViewData["Title"] = "Impostazioni e Costi Macchina";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Impostazioni Sistema & Analisi Costi</h1>
+    <button class="btn btn-outline-light print-hide" onclick="window.print()"><i class="bi bi-printer me-2"></i>Stampa Pagina</button>
+</div>
+
+<div class="row g-4">
+    <!-- Configurazione Standby -->
+    <div class="col-md-12 print-hide">
+        <div class="card border-0 bg-dark bg-opacity-50 h-100">
+            <div class="card-header bg-transparent border-bottom border-secondary py-3">
+                <h5 class="mb-0"><i class="bi bi-clock-history text-info me-2"></i>Timeout Inattività (Standby Automatico)</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">Imposta dopo quanto tempo di inattività (mouse/tastiera fermi) il sistema deve mettere in pausa l'operatore sulla postazione.</p>
+                <div class="row g-2 align-items-center">
+                    <div class="col-auto">
+                        <input type="number" class="form-control" value="5" min="1">
+                    </div>
+                    <div class="col-auto">
+                        <select class="form-select bg-secondary text-white border-0">
+                            <option value="sec">Secondi</option>
+                            <option value="min" selected>Minuti</option>
+                            <option value="hr">Ore</option>
+                        </select>
+                    </div>
+                    <div class="col-auto">
+                        <button class="btn btn-primary"><i class="bi bi-save me-2"></i>Salva Impostazione</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gestione Postazioni e Costi Macchina -->
+    <div class="col-md-12">
+        <div class="card border-0 bg-dark bg-opacity-50 h-100">
+            <div class="card-header bg-transparent border-bottom border-secondary py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="bi bi-pc-display text-info me-2"></i>Postazioni e Costo Macchina</h5>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-dark table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Nome Host (PC)</th>
+                            <th>Nome Visualizzato</th>
+                            <th>Reparto</th>
+                            <th>Costo</th>
+                            <th>Unità di Misura</th>
+                            <th class="text-end pe-4 print-hide">Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">DESKTOP-8A9B2</span></td>
+                            <td class="align-middle"><strong>Taglio Laser 1</strong></td>
+                            <td class="align-middle">Reparto Taglio</td>
+                            <td class="align-middle text-warning">€ 25.00</td>
+                            <td class="align-middle text-muted">/ Ora</td>
+                            <td class="text-end pe-4 print-hide">
+                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">LAPTOP-PROD-02</span></td>
+                            <td class="align-middle"><strong>Assemblaggio A</strong></td>
+                            <td class="align-middle">Reparto Assemblaggio</td>
+                            <td class="align-middle text-warning">€ 0.30</td>
+                            <td class="align-middle text-muted">/ Minuto</td>
+                            <td class="text-end pe-4 print-hide">
+                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">WIN-PRESSA-01</span></td>
+                            <td class="align-middle"><strong>Pressa Idraulica</strong></td>
+                            <td class="align-middle">Reparto Meccanico</td>
+                            <td class="align-middle text-warning">€ 200.00</td>
+                            <td class="align-middle text-muted">/ Giorno</td>
+                            <td class="text-end pe-4 print-hide">
+                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

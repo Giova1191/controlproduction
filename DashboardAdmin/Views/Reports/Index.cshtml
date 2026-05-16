@@ -1,0 +1,198 @@
+@{
+    ViewData["Title"] = "Reportistica Avanzata";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3"><i class="bi bi-clock-history me-2 text-info"></i>Log Storico Accessi e Tracciabilità</h1>
+    <div>
+        <button class="btn btn-outline-light print-hide me-2" onclick="window.print()"><i class="bi bi-printer me-2"></i>Stampa Pagina</button>
+        <button class="btn btn-outline-success me-2 print-hide"><i class="bi bi-file-earmark-excel me-2"></i>Esporta Excel</button>
+        <button class="btn btn-outline-danger print-hide"><i class="bi bi-file-earmark-pdf me-2"></i>Esporta PDF</button>
+    </div>
+</div>
+
+<div class="card border-0 bg-dark bg-opacity-50 mb-4">
+    <div class="card-header bg-transparent border-bottom border-secondary py-3">
+        <h5 class="mb-0"><i class="bi bi-funnel text-info me-2"></i>Filtri di Ricerca Avanzati</h5>
+    </div>
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Data Da</label>
+                <input type="date" class="form-control" value="2026-05-01" id="dateFrom">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Data A</label>
+                <input type="date" class="form-control" value="2026-05-15" id="dateTo">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Operatore</label>
+                <select class="form-select">
+                    <option value="">Tutti gli Operatori</option>
+                    <option value="1">Giovanni Luca</option>
+                    <option value="2">Mario Rossi</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Postazione / Macchinario</label>
+                <select class="form-select">
+                    <option value="">Tutte le Postazioni</option>
+                    <option value="TL1">Taglio Laser 1</option>
+                    <option value="ASSA">Assemblaggio A</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Tipo di Evento</label>
+                <select class="form-select">
+                    <option value="">Tutti gli Eventi</option>
+                    <option value="LOGIN">Solo Accessi</option>
+                    <option value="PAUSE">Solo Pause</option>
+                    <option value="IDLE">Timeout Inattività</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-muted small">Numero Minimo Pause</label>
+                <input type="number" class="form-control" placeholder="es. 2" min="0">
+            </div>
+            <div class="col-md-6 d-flex align-items-end justify-content-end">
+                <button class="btn btn-outline-secondary me-2" onclick="resetFilters()"><i class="bi bi-x-circle"></i> Resetta</button>
+                <button class="btn btn-primary px-4" onclick="applyFilters()"><i class="bi bi-search"></i> Applica Filtri</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 bg-dark bg-opacity-50">
+    <div class="card-body p-0">
+        <table class="table table-dark table-hover mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-4">Data Inizio (Login)</th>
+                    <th>Data Fine (Logout)</th>
+                    <th>Operatore Responsabile</th>
+                    <th>Postazione / Macchina</th>
+                    <th>N° Pause</th>
+                    <th>Motivo Fine Turno</th>
+                    <th>Tempo Netto</th>
+                </tr>
+            </thead>
+            <tbody id="logTableBody">
+                <!-- LOG LIVE PER VIDEO DEMO -->
+                <tr style="background-color: rgba(25, 135, 84, 0.15);">
+                    <td class="ps-4 align-middle text-success fw-bold">@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="align-middle text-success fw-bold">-- IN CORSO --</td>
+                    <td class="align-middle"><strong>Giovanni Luca</strong></td>
+                    <td class="align-middle"><span class="badge bg-success">Taglio Laser 1</span></td>
+                    <td class="align-middle text-center">0</td>
+                    <td class="align-middle"><span class="badge bg-success pulse">OPERATIVO</span></td>
+                    <td class="align-middle text-info fw-bold" id="activeTimer">0h 0m 0s</td>
+                </tr>
+                <tr style="background-color: rgba(255, 193, 7, 0.1);">
+                    <td class="ps-4 align-middle">@DateTime.Now.AddHours(-1).ToString("dd/MM/yyyy HH:mm")</td>
+                    <td class="align-middle text-warning fw-bold">-- IN PAUSA --</td>
+                    <td class="align-middle"><strong>Mario Rossi</strong></td>
+                    <td class="align-middle"><span class="badge bg-warning text-dark">Assemblaggio A</span></td>
+                    <td class="align-middle text-center">2</td>
+                    <td class="align-middle"><span class="badge bg-warning text-dark">Pausa Caffè</span></td>
+                    <td class="align-middle text-info fw-bold">--</td>
+                </tr>
+                <tr>
+                    <td class="ps-4 align-middle">@DateTime.Now.AddHours(-3).ToString("dd/MM/yyyy 08:00")</td>
+                    <td class="align-middle">@DateTime.Now.AddHours(-3).ToString("dd/MM/yyyy 10:30")</td>
+                    <td class="align-middle"><strong>Luigi Verdi</strong></td>
+                    <td class="align-middle"><span class="badge bg-secondary">Taglio Laser 1</span></td>
+                    <td class="align-middle text-center">1</td>
+                    <td class="align-middle"><span class="badge bg-danger">Fine Turno</span></td>
+                    <td class="align-middle text-info fw-bold">2h 30m</td>
+                </tr>
+
+                    <td class="ps-4 align-middle">15/05/2026 08:00</td>
+                    <td class="align-middle">15/05/2026 12:30</td>
+                    <td class="align-middle"><strong>Giovanni Luca</strong></td>
+                    <td class="align-middle"><span class="badge bg-secondary">Taglio Laser 1</span></td>
+                    <td class="align-middle text-center">1</td>
+                    <td class="align-middle"><span class="badge bg-danger">Uscita Manuale (Fine Turno)</span></td>
+                    <td class="align-middle text-info fw-bold">4h 30m</td>
+                </tr>
+                <tr>
+                    <td class="ps-4 align-middle">15/05/2026 08:30</td>
+                    <td class="align-middle">15/05/2026 11:15</td>
+                    <td class="align-middle"><strong>Mario Rossi</strong></td>
+                    <td class="align-middle"><span class="badge bg-secondary">Assemblaggio A</span></td>
+                    <td class="align-middle text-center">3</td>
+                    <td class="align-middle"><span class="badge bg-warning text-dark">Timeout Inattività</span></td>
+                    <td class="align-middle text-info fw-bold">2h 45m</td>
+                </tr>
+                <!-- Esempio vecchio log di 6 mesi fa -->
+                <tr>
+                    <td class="ps-4 align-middle">12/11/2025 14:00</td>
+                    <td class="align-middle">12/11/2025 18:00</td>
+                    <td class="align-middle"><strong>Luigi Verdi</strong></td>
+                    <td class="align-middle"><span class="badge bg-secondary">Taglio Laser 1</span></td>
+                    <td class="align-middle text-center">0</td>
+                    <td class="align-middle"><span class="badge bg-danger">Uscita Manuale (Fine Turno)</span></td>
+                    <td class="align-middle text-info fw-bold">4h 00m</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function applyFilters() {
+            // Un mock molto semplice per filtrare le righe basato sull'anno o la data
+            const dateFrom = document.getElementById("dateFrom").value;
+            const rows = document.querySelectorAll("#logTableBody tr");
+            
+            // Per dare feedback visivo, aggiungiamo un piccolo spinner simulato
+            const btn = document.querySelector(".btn-primary.px-4");
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Ricerca...';
+            btn.disabled = true;
+
+            setTimeout(() => {
+                rows.forEach(row => {
+                    const dateCell = row.cells[0].innerText;
+                    
+                    // Mostriamo tutto di default
+                    let show = true;
+
+                    // Se l'utente imposta una data nel 2025 (es. per cercare novembre 2025)
+                    if(dateFrom && dateFrom.includes("2025")) {
+                        if(!dateCell.includes("2025")) show = false;
+                    } 
+                    // Se l'utente imposta una data nel 2026
+                    else if (dateFrom && dateFrom.includes("2026")) {
+                        if(!dateCell.includes("2026")) show = false;
+                    }
+
+                    row.style.display = show ? "" : "none";
+                });
+
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }, 600); // Finta attesa server
+        }
+
+        function resetFilters() {
+            document.getElementById("dateFrom").value = "2026-05-01";
+            document.getElementById("dateTo").value = "2026-05-15";
+            const rows = document.querySelectorAll("#logTableBody tr");
+            rows.forEach(row => row.style.display = "");
+        }
+
+        // TIMER LIVE PER VIDEO DEMO
+        let secondsElapsed = 0;
+        setInterval(() => {
+            secondsElapsed++;
+            const activeTimer = document.getElementById("activeTimer");
+            if (activeTimer) {
+                let hrs = Math.floor(secondsElapsed / 3600);
+                let mins = Math.floor((secondsElapsed % 3600) / 60);
+                let secs = secondsElapsed % 60;
+                activeTimer.innerText = `${hrs}h ${mins}m ${secs}s`;
+            }
+        }, 1000);
+    </script>
+}
