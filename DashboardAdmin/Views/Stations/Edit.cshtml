@@ -1,0 +1,62 @@
+@model DashboardAdmin.Controllers.StationModel
+@{
+    ViewData["Title"] = "Modifica Postazione";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="d-flex align-items-center mb-4">
+            <a href="/Stations" class="btn btn-outline-secondary me-3"><i class="bi bi-arrow-left"></i></a>
+            <h1 class="h3 text-white fw-bold mb-0">Modifica Postazione: @Model.Name</h1>
+        </div>
+
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-body p-4">
+                <form asp-action="Edit" method="post">
+                    <input type="hidden" name="Id" value="@Model.Id" />
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Nome Postazione</label>
+                        <input type="text" name="Name" class="form-control bg-dark text-white border-secondary" value="@Model.Name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">ID Nome PC (Hardware)</label>
+                        <input type="text" name="PcName" class="form-control bg-dark text-white border-secondary" value="@Model.PcName">
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Reparto / Settore</label>
+                        <select name="Department" class="form-select bg-dark text-white border-secondary">
+                            <option value="Produzione" selected="@(Model.Department == "Produzione")">Produzione</option>
+                            <option value="Taglio" selected="@(Model.Department == "Taglio")">Taglio</option>
+                            <option value="Assemblaggio" selected="@(Model.Department == "Assemblaggio")">Assemblaggio</option>
+                            <option value="Verniciatura" selected="@(Model.Department == "Verniciatura")">Verniciatura</option>
+                            <option value="Controllo Qualità" selected="@(Model.Department == "Controllo Qualità")">Controllo Qualità</option>
+                            <option value="Ufficio Tecnico" selected="@(Model.Department == "Ufficio Tecnico")">Ufficio Tecnico</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Logout Automatico (Minuti)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark border-secondary text-white"><i class="bi bi-clock-history"></i></span>
+                            <input type="number" name="AutoLogoutMinutes" class="form-control bg-dark text-white border-secondary" value="@Model.AutoLogoutMinutes" min="1" max="1440" required>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="form-check form-switch p-3 bg-dark bg-opacity-50 rounded">
+                            <input class="form-check-input ms-0 me-3" type="checkbox" name="IsActive" id="isActive" @(Model.IsActive ? "checked" : "") value="true">
+                            <label class="form-check-label text-white fw-bold" for="isActive">Postazione Attiva / Online</label>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary p-3 fw-bold"><i class="bi bi-check-lg me-2"></i>AGGIORNA CONFIGURAZIONE</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

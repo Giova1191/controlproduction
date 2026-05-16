@@ -1,0 +1,110 @@
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login - Dashboard MES Admin</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <style>
+        body {
+            background-color: #0f111a;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .login-card {
+            background-color: #1a1d24;
+            padding: 2.5rem;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            width: 100%;
+            max-width: 420px;
+            border: 1px solid #2a2e39;
+        }
+        .btn-primary {
+            background-color: #0d6efd;
+            border: none;
+            padding: 0.8rem;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        .form-control {
+            background-color: #121419;
+            border: 1px solid #3a3f4b;
+            color: #fff;
+            padding: 0.8rem;
+            border-radius: 8px;
+        }
+        .form-control:focus {
+            background-color: #121419;
+            color: #fff;
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+        }
+        h2 { color: #0d6efd; font-weight: 800; margin-bottom: 0.5rem; text-align: center; }
+        .sub-title { text-align: center; color: #ced4da; margin-bottom: 2rem; font-size: 0.9rem; opacity: 0.7; }
+        /* TESTO RICORDAMI BIANCO */
+        .remember-text { color: #ffffff !important; font-size: 0.9rem; cursor: pointer; }
+        .error-msg { color: #ff4d4d; text-align: center; margin-bottom: 1rem; }
+    </style>
+</head>
+<body>
+    <div class="login-card">
+        <h2>MES ADMIN</h2>
+        <p class="sub-title">Gestione Produzione e Tracciabilità</p>
+        
+        @if (ViewBag.Error != null)
+        {
+            <div class="error-msg">@ViewBag.Error</div>
+        }
+        
+        <form asp-controller="Account" asp-action="Login" method="post" id="loginForm">
+            <div class="mb-3">
+                <label class="form-label text-white small">USERNAME O BADGE</label>
+                <input type="text" name="username" id="username" class="form-control" placeholder="es. admin" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label text-white small">PASSWORD</label>
+                <input type="password" name="password" id="password" class="form-control" placeholder="••••••••" required>
+            </div>
+            
+            <div class="mb-4 form-check d-flex align-items-center gap-2">
+                <input type="checkbox" class="form-check-input" id="rememberMe" style="margin-top: 0;">
+                <label class="form-check-label remember-text" for="rememberMe">Ricorda credenziali su questo browser</label>
+            </div>
+            
+            <button type="submit" class="btn btn-primary w-100">ACCEDI AL SISTEMA</button>
+        </form>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const savedUser = localStorage.getItem('mes_user');
+            const savedPass = localStorage.getItem('mes_pass');
+            if (savedUser && savedPass) {
+                document.getElementById('username').value = savedUser;
+                document.getElementById('password').value = savedPass;
+                document.getElementById('rememberMe').checked = true;
+            }
+            document.getElementById('loginForm').addEventListener('submit', function() {
+                if (document.getElementById('rememberMe').checked) {
+                    localStorage.setItem('mes_user', document.getElementById('username').value);
+                    localStorage.setItem('mes_pass', document.getElementById('password').value);
+                } else {
+                    localStorage.removeItem('mes_user');
+                    localStorage.removeItem('mes_pass');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

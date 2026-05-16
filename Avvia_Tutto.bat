@@ -1,26 +1,17 @@
 @echo off
-echo ========================================================
-echo           AVVIO SISTEMA MES PRODUZIONE
-echo ========================================================
-echo.
+echo Pulizia processi in corso...
+taskkill /F /IM ProductionClient.exe /T 2>nul
+taskkill /F /IM dotnet.exe /T 2>nul
+timeout /t 2 /nobreak >nul
 
-echo 1. Avvio della Dashboard Amministratore (Web)...
-start "Dashboard Admin" cmd /k "cd DashboardAdmin && dotnet run"
+echo Avvio Dashboard Admin...
+start /B dotnet run --project DashboardAdmin/DashboardAdmin.csproj --urls "http://localhost:5210"
 
-echo.
-echo Attendo 3 secondi per assicurarmi che il server sia pronto...
-timeout /t 3 /nobreak >nul
+echo Avvio Client Produzione...
+start /B dotnet run --project ProductionClient/ProductionClient.csproj
 
-echo.
-echo 2. Avvio del Client Operatore (WinForms)...
-start "Client Operatore" cmd /k "cd ProductionClient && dotnet run"
+echo Apertura Dashboard nel browser...
+timeout /t 5 /nobreak >nul
+start http://localhost:5210
 
-echo.
-echo ========================================================
-echo Tutti i sistemi sono stati lanciati con successo!
-echo Per accedere alla Dashboard dal browser, vai su:
-echo http://localhost:5210
-echo.
-echo Puoi chiudere questa finestra.
-echo ========================================================
-pause
+echo Sistema MES avviato con successo!

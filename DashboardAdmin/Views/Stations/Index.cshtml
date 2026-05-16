@@ -1,0 +1,80 @@
+@model IEnumerable<DashboardAdmin.Controllers.StationModel>
+@{
+    ViewData["Title"] = "Gestione Postazioni";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 text-white fw-bold"><i class="bi bi-cpu-fill me-2 text-info"></i>Gestione Postazioni</h1>
+    <a href="/Stations/Create" class="btn btn-primary"><i class="bi bi-plus-lg me-2"></i>Nuova Postazione</a>
+</div>
+
+<div class="card border-0 bg-dark bg-opacity-50">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover mb-0">
+                <thead>
+                    <tr class="text-info">
+                        <th class="ps-4">Nome Postazione</th>
+                        <th>Reparto</th>
+                        <th>Nome PC</th>
+                        <th>Logout Automatico</th>
+                        <th>Ultimo Segnale</th>
+                        <th>Stato</th>
+                        <th class="text-end pe-4">Azioni</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var s in Model)
+                    {
+                        <tr>
+                            <td class="ps-4 fw-bold">@s.Name</td>
+                            <td><span class="badge bg-secondary">@s.Department</span></td>
+                            <td class="text-info small fw-bold">@s.PcName</td>
+                            <td class="text-white-50"><i class="bi bi-clock-history me-2"></i>@s.AutoLogoutMinutes min</td>
+                            <td class="text-white-50">@(s.LastActivity?.ToString("dd/MM/yyyy HH:mm") ?? "Mai collegata")</td>
+                            <td>
+                                @if (s.IsActive)
+                                {
+                                    <span class="badge bg-success-soft text-success"><i class="bi bi-check-circle-fill me-1"></i> ATTIVA</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger-soft text-danger"><i class="bi bi-dash-circle-fill me-1"></i> OFFLINE</span>
+                                }
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="/Stations/Edit/@s.Id" class="btn btn-sm btn-outline-info me-1" title="Modifica"><i class="bi bi-pencil"></i></a>
+                                <button onclick="confirmDelete(@s.Id)" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-white">
+                                <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                                Nessuna postazione configurata. Clicca su "Nuova Postazione" per iniziare.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-success-soft { background: rgba(16, 185, 129, 0.1); }
+    .bg-danger-soft { background: rgba(239, 68, 68, 0.1); }
+    .table-dark { --bs-table-bg: transparent; }
+</style>
+
+@section Scripts {
+    <script>
+        function confirmDelete(id) {
+            if (confirm("Sei sicuro di voler eliminare questa postazione? Questa azione non può essere annullata.")) {
+                window.location.href = "/Stations/Delete/" + id;
+            }
+        }
+    </script>
+}
