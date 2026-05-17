@@ -11,6 +11,9 @@ namespace ProductionClient
     {
         private bool canClose = false;
         private int pendingUserId = 0;
+        private int stationId = 0;
+        private string stationName = "";
+        private System.Windows.Forms.Timer loginHeartbeatTimer = null;
 
         private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, SetLastError = true)]
@@ -56,6 +59,240 @@ namespace ProductionClient
             CenterPanel();
             _hookID = SetHook(_proc);
             txtUsername.Select();
+            CheckAppVersionStatus();
+            StartHeartbeat();
+        }
+
+        private void CheckAppVersionStatus()
+        {
+            try
+            {
+                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string localUpdatePath = @"C:\MES_Update\ProductionClient.exe";
+                
+                string updateSource = "";
+                if (System.IO.File.Exists(networkUpdatePath))
+                {
+                    updateSource = networkUpdatePath;
+                }
+                else if (System.IO.File.Exists(localUpdatePath))
+                {
+                    updateSource = localUpdatePath;
+                }
+
+                if (string.IsNullOrEmpty(updateSource))
+                {
+                    lblVersionStatus.Text = $"✔️ App aggiornata (Versione: {DbConfig.AppVersion})";
+                    lblVersionStatus.ForeColor = Color.FromArgb(40, 167, 69);
+                    return;
+                }
+
+                // Leggiamo la versione del file sorgente
+                var remoteVersionInfo = System.Diagnostics.FileVersionInfo.GetVersionInfo(updateSource);
+                string remoteVersionStr = remoteVersionInfo.ProductVersion;
+                
+                if (string.IsNullOrEmpty(remoteVersionStr))
+                {
+                    DateTime remoteTime = System.IO.File.GetLastWriteTime(updateSource);
+                    string localExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                    DateTime localTime = System.IO.File.GetLastWriteTime(localExe);
+                    
+                    if (remoteTime > localTime.AddSeconds(5))
+                    {
+                        lblVersionStatus.Text = "⚠️ Nuovo aggiornamento disponibile!";
+                        lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
+                    }
+                    else
+                    {
+                        lblVersionStatus.Text = $"✔️ App aggiornata (Versione: {DbConfig.AppVersion})";
+                        lblVersionStatus.ForeColor = Color.FromArgb(40, 167, 69);
+                    }
+                }
+                else
+                {
+                    string cleanRemote = remoteVersionStr.Replace("v", "").Trim();
+                    string cleanLocal = DbConfig.AppVersion.Replace("v", "").Trim();
+                    
+                    try
+                    {
+                        Version remoteVal = new Version(cleanRemote);
+                        Version localVal = new Version(cleanLocal);
+                        
+                        if (remoteVal > localVal)
+                        {
+                            lblVersionStatus.Text = $"⚠️ Aggiornamento {remoteVersionStr} disponibile!";
+                            lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
+                        }
+                        else
+                        {
+                            lblVersionStatus.Text = $"✔️ App aggiornata (Versione: {DbConfig.AppVersion})";
+                            lblVersionStatus.ForeColor = Color.FromArgb(40, 167, 69);
+                        }
+                    }
+                    catch
+                    {
+                        DateTime remoteTime = System.IO.File.GetLastWriteTime(updateSource);
+                        string localExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                        DateTime localTime = System.IO.File.GetLastWriteTime(localExe);
+                        
+                        if (remoteTime > localTime.AddSeconds(5))
+                        {
+                            lblVersionStatus.Text = "⚠️ Nuovo aggiornamento disponibile!";
+                            lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
+                        }
+                        else
+                        {
+                            lblVersionStatus.Text = $"✔️ App aggiornata (Versione: {DbConfig.AppVersion})";
+                            lblVersionStatus.ForeColor = Color.FromArgb(40, 167, 69);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                lblVersionStatus.Text = $"Versione locale: {DbConfig.AppVersion}";
+                lblVersionStatus.ForeColor = Color.Gray;
+            }
+        }
+
+        private void StartHeartbeat()
+        {
+            UpdateHeartbeat();
+
+            loginHeartbeatTimer = new System.Windows.Forms.Timer();
+            loginHeartbeatTimer.Interval = 5000; // 5 secondi
+            loginHeartbeatTimer.Tick += (s, e) => UpdateHeartbeat();
+            loginHeartbeatTimer.Start();
+        }
+
+        private void UpdateHeartbeat()
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
+                {
+                    conn.Open();
+                    
+                    if (stationId == 0)
+                    {
+                        string pcName = Environment.MachineName;
+                        string findQuery = "SELECT Id, Name FROM Stations WHERE PcName = @pc AND IsActive = 1";
+                        using (SqlCommand cmd = new SqlCommand(findQuery, conn))
+                        {
+                            cmd.Parameters.AddWithValue("@pc", pcName);
+                            using (SqlDataReader reader = cmd.ExecuteReader())
+                            {
+                                if (reader.Read())
+                                {
+                                    stationId = reader.GetInt32(0);
+                                    stationName = reader.GetString(1);
+                                }
+                            }
+                        }
+                    }
+
+                    if (stationId > 0)
+                    {
+                        string updateQuery = "UPDATE Stations SET LastActivity = GETDATE(), Version = @ver WHERE Id = @sid";
+                        using (SqlCommand cmd = new SqlCommand(updateQuery, conn))
+                        {
+                            cmd.Parameters.AddWithValue("@sid", stationId);
+                            cmd.Parameters.AddWithValue("@ver", DbConfig.AppVersion);
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        string upQuery = "SELECT UpdatePending FROM Stations WHERE Id = @sid";
+                        using (SqlCommand upCmd = new SqlCommand(upQuery, conn))
+                        {
+                            upCmd.Parameters.AddWithValue("@sid", stationId);
+                            var upPending = upCmd.ExecuteScalar();
+                            if (upPending != null && upPending != DBNull.Value && Convert.ToBoolean(upPending))
+                            {
+                                loginHeartbeatTimer.Stop();
+                                ExecuteAutoUpdate();
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                try { System.IO.File.WriteAllText("heartbeat_error.txt", ex.ToString()); } catch { }
+            }
+        }
+
+        private void ExecuteAutoUpdate()
+        {
+            try
+            {
+                string currentExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string localUpdatePath = @"C:\MES_Update\ProductionClient.exe";
+                
+                string updateSource = "";
+                if (System.IO.File.Exists(networkUpdatePath))
+                {
+                    updateSource = networkUpdatePath;
+                }
+                else if (System.IO.File.Exists(localUpdatePath))
+                {
+                    updateSource = localUpdatePath;
+                }
+
+                if (string.IsNullOrEmpty(updateSource))
+                {
+                    ResetUpdateFlag();
+                    loginHeartbeatTimer.Start();
+                    return;
+                }
+
+                MessageBox.Show("Aggiornamento software rilevato. L'applicazione verrà aggiornata e riavviata automaticamente.", "Aggiornamento MES", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                string tempBatch = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mes_updater.bat");
+                string batchScript = $@"
+@echo off
+timeout /t 2 /nobreak > nul
+copy /y ""{updateSource}"" ""{currentExe}""
+start """" ""{currentExe}""
+del ""%~f0""
+";
+                System.IO.File.WriteAllText(tempBatch, batchScript);
+
+                ResetUpdateFlag();
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = tempBatch,
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                });
+
+                if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
+                Application.Exit();
+            }
+            catch
+            {
+                ResetUpdateFlag();
+                loginHeartbeatTimer.Start();
+            }
+        }
+
+        private void ResetUpdateFlag()
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
+                {
+                    conn.Open();
+                    string query = "UPDATE Stations SET UpdatePending = 0 WHERE Id = @sid";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@sid", stationId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
         }
 
         private void PerformLogin()
@@ -165,6 +402,7 @@ namespace ProductionClient
 
         private void LoginSuccess(int id, string name, string role)
         {
+            if (loginHeartbeatTimer != null) loginHeartbeatTimer.Stop();
             canClose = true;
             this.Hide();
             if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
@@ -178,6 +416,7 @@ namespace ProductionClient
                 canClose = false;
                 this.Show();
                 txtUsername.Focus();
+                if (loginHeartbeatTimer != null) loginHeartbeatTimer.Start();
             };
             mainForm.Show();
         }

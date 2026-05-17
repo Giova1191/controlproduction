@@ -178,10 +178,11 @@ namespace ProductionClient
                             // Aggiorna l'attività immediatamente
                             if (stationId > 0)
                             {
-                                string hbQuery = "UPDATE Stations SET LastActivity = GETDATE() WHERE Id = @sid";
+                                string hbQuery = "UPDATE Stations SET LastActivity = GETDATE(), Version = @ver WHERE Id = @sid";
                                 using (SqlCommand hbCmd = new SqlCommand(hbQuery, conn))
                                 {
                                     hbCmd.Parameters.AddWithValue("@sid", stationId);
+                                    hbCmd.Parameters.AddWithValue("@ver", DbConfig.AppVersion);
                                     hbCmd.ExecuteNonQuery();
                                 }
                             }
@@ -199,6 +200,8 @@ namespace ProductionClient
                 using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
                 {
                     conn.Open();
+                    
+                    // 1. Controlla se il supervisore ha terminato forzatamente la sessione
                     string query = "SELECT Status FROM Sessions WHERE Id = @id";
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {
@@ -209,18 +212,114 @@ namespace ProductionClient
                             checkCommandTimer.Stop();
                             MessageBox.Show("Sessione terminata forzatamente dal supervisore.", "Sistema", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                             DoLogout();
+                            return;
+                        }
+                    }
+
+                    // 2. Controlla se c'è un aggiornamento software in sospeso per questa postazione
+                    if (stationId > 0)
+                    {
+                        string upQuery = "SELECT UpdatePending FROM Stations WHERE Id = @sid";
+                        using (SqlCommand upCmd = new SqlCommand(upQuery, conn))
+                        {
+                            upCmd.Parameters.AddWithValue("@sid", stationId);
+                            var upPending = upCmd.ExecuteScalar();
+                            if (upPending != null && upPending != DBNull.Value && Convert.ToBoolean(upPending))
+                            {
+                                checkCommandTimer.Stop();
+                                ExecuteAutoUpdate();
+                                return;
+                            }
                         }
                         
                         // Aggiorna l'ultimo segnale della postazione (Heartbeat)
-                        if (stationId > 0)
+                        string hbQuery = "UPDATE Stations SET LastActivity = GETDATE(), Version = @ver WHERE Id = @sid";
+                        using (SqlCommand hbCmd = new SqlCommand(hbQuery, conn))
                         {
-                            string hbQuery = "UPDATE Stations SET LastActivity = GETDATE() WHERE Id = @sid";
-                            using (SqlCommand hbCmd = new SqlCommand(hbQuery, conn))
-                            {
-                                hbCmd.Parameters.AddWithValue("@sid", stationId);
-                                hbCmd.ExecuteNonQuery();
-                            }
+                            hbCmd.Parameters.AddWithValue("@sid", stationId);
+                            hbCmd.Parameters.AddWithValue("@ver", DbConfig.AppVersion);
+                            hbCmd.ExecuteNonQuery();
                         }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void ExecuteAutoUpdate()
+        {
+            try
+            {
+                string currentExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                
+                // Percorso di rete del server per prelevare il nuovo file .exe
+                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string localUpdatePath = @"C:\MES_Update\ProductionClient.exe"; // Utile come alternativa di backup o per test veloci
+                
+                string updateSource = "";
+                if (System.IO.File.Exists(networkUpdatePath))
+                {
+                    updateSource = networkUpdatePath;
+                }
+                else if (System.IO.File.Exists(localUpdatePath))
+                {
+                    updateSource = localUpdatePath;
+                }
+
+                if (string.IsNullOrEmpty(updateSource))
+                {
+                    MessageBox.Show("Aggiornamento rilevato, ma non è stato possibile trovare il file sorgente dell'eseguibile sul Server.\n\nAssicurati che il nuovo file sia presente in:\n" + networkUpdatePath, "Aggiornamento MES", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    ResetUpdateFlag();
+                    checkCommandTimer.Start();
+                    return;
+                }
+
+                MessageBox.Show("Aggiornamento software rilevato. L'applicazione verrà aggiornata e riavviata automaticamente.", "Aggiornamento MES", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+                // Scrittura dello script batch temporaneo per sovrascrittura a caldo ed esecuzione
+                string tempBatch = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mes_updater.bat");
+                string batchScript = $@"
+@echo off
+timeout /t 2 /nobreak > nul
+copy /y ""{updateSource}"" ""{currentExe}""
+start """" ""{currentExe}""
+del ""%~f0""
+";
+                System.IO.File.WriteAllText(tempBatch, batchScript);
+
+                // Ripristina a 0 il flag prima del riavvio
+                ResetUpdateFlag();
+
+                // Eseguiamo l'updater batch in modo asincrono invisibile e chiudiamo l'applicazione
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = tempBatch,
+                    CreateNoWindow = true,
+                    UseShellExecute = false
+                });
+
+                DoLogout();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Errore durante la preparazione dell'aggiornamento: " + ex.Message, "Errore", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                ResetUpdateFlag();
+                checkCommandTimer.Start();
+            }
+        }
+
+        private void ResetUpdateFlag()
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
+                {
+                    conn.Open();
+                    string query = "UPDATE Stations SET UpdatePending = 0 WHERE Id = @sid";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@sid", stationId);
+                        cmd.ExecuteNonQuery();
                     }
                 }
             }

@@ -21,7 +21,7 @@ namespace DashboardAdmin.Controllers
                 using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
                 {
                     conn.Open();
-                    string query = "SELECT Id, Name, Department, IsActive, AutoLogoutMinutes, LastActivity, PcName FROM Stations ORDER BY Name";
+                    string query = "SELECT Id, Name, Department, IsActive, AutoLogoutMinutes, LastActivity, PcName, Version FROM Stations ORDER BY Name";
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     using (SqlDataReader reader = cmd.ExecuteReader())
                     {
@@ -35,7 +35,8 @@ namespace DashboardAdmin.Controllers
                                 IsActive = reader.GetBoolean(3),
                                 AutoLogoutMinutes = reader.GetInt32(4),
                                 LastActivity = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5),
-                                PcName = reader.IsDBNull(6) ? "" : reader.GetString(6)
+                                PcName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                Version = reader.IsDBNull(7) ? "---" : reader.GetString(7)
                             });
                         }
                     }
@@ -155,6 +156,45 @@ namespace DashboardAdmin.Controllers
             catch { }
             return RedirectToAction("Index");
         }
+
+        [HttpPost]
+        public IActionResult ForceUpdate(int id)
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+                    string query = "UPDATE Stations SET UpdatePending = 1 WHERE Id = @id";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", id);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                return Json(new { success = true });
+            }
+            catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
+
+        [HttpPost]
+        public IActionResult ForceUpdateAll()
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+                    string query = "UPDATE Stations SET UpdatePending = 1 WHERE IsActive = 1";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+                return Json(new { success = true });
+            }
+            catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
     }
 
     public class StationModel
@@ -166,5 +206,6 @@ namespace DashboardAdmin.Controllers
         public bool IsActive { get; set; } = true;
         public int AutoLogoutMinutes { get; set; } = 480;
         public DateTime? LastActivity { get; set; }
+        public string Version { get; set; }
     }
 }

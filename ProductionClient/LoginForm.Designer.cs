@@ -33,6 +33,7 @@ namespace ProductionClient
             this.txtUsername = new System.Windows.Forms.TextBox();
             this.lblUsername = new System.Windows.Forms.Label();
             this.lblTitle = new System.Windows.Forms.Label();
+            this.lblVersionStatus = new System.Windows.Forms.Label();
             
             this.pnlCenter.SuspendLayout();
             this.pnlChangePassword.SuspendLayout();
@@ -41,9 +42,7 @@ namespace ProductionClient
             this.pnlUsername.SuspendLayout();
             this.SuspendLayout();
             
-            // pnlCenter
-            this.pnlCenter.BackColor = System.Drawing.Color.FromArgb(25, 25, 25);
-            this.pnlCenter.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.pnlCenter.Controls.Add(this.lblVersionStatus);
             this.pnlCenter.Controls.Add(this.pnlChangePassword);
             this.pnlCenter.Controls.Add(this.lblError);
             this.pnlCenter.Controls.Add(this.btnLogin);
@@ -197,7 +196,13 @@ namespace ProductionClient
             this.lblError.ForeColor = System.Drawing.Color.IndianRed;
             this.lblError.Location = new System.Drawing.Point(50, 370);
             this.lblError.Text = "Credenziali non valide";
-            this.lblError.Visible = false;
+            // lblVersionStatus
+            this.lblVersionStatus.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Regular);
+            this.lblVersionStatus.ForeColor = System.Drawing.Color.Gray;
+            this.lblVersionStatus.Location = new System.Drawing.Point(50, 510);
+            this.lblVersionStatus.Size = new System.Drawing.Size(400, 40);
+            this.lblVersionStatus.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.lblVersionStatus.Text = "Verifica stato applicazione...";
 
             // LoginForm
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
@@ -242,5 +247,6 @@ namespace ProductionClient
         private System.Windows.Forms.TextBox txtNewPwd;
         private System.Windows.Forms.Button btnConfirmPwd;
         private System.Windows.Forms.Button btnCancelPwd;
+        private System.Windows.Forms.Label lblVersionStatus;
     }
 }
