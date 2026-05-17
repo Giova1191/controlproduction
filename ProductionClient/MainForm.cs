@@ -497,6 +497,3 @@ namespace ProductionClient
         private void ShutterTimer_Tick(object? sender, EventArgs e) { }
     }
 }
-/ /   t e s t   2  
- / /   t e s t   3  
- 
