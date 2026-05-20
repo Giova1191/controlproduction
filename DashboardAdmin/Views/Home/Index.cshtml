@@ -15,7 +15,7 @@
                 <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
                 <div class="kpi-content">
                     <span class="kpi-label">Media Ore / Operatore</span>
-                    <h2 class="kpi-value">@Model.AvgHoursPerOperator h</h2>
+                    <h2 class="kpi-value"><span id="kpiAvgHours">@Model.AvgHoursPerOperator</span> h</h2>
                     <span class="kpi-sub text-indigo">Performance odierna</span>
                 </div>
             </div>
@@ -25,7 +25,7 @@
                 <div class="kpi-icon"><i class="bi bi-play-circle"></i></div>
                 <div class="kpi-content">
                     <span class="kpi-label">In Produzione</span>
-                    <h2 class="kpi-value">@(Model.StatusDistribution.Count > 0 ? Model.StatusDistribution[0] : 0)</h2>
+                    <h2 class="kpi-value" id="kpiProduzione">@(Model.StatusDistribution.Count > 0 ? Model.StatusDistribution[0] : 0)</h2>
                     <span class="kpi-sub text-emerald">Operativi ora</span>
                 </div>
             </div>
@@ -35,7 +35,7 @@
                 <div class="kpi-icon"><i class="bi bi-pause-circle"></i></div>
                 <div class="kpi-content">
                     <span class="kpi-label">In Pausa</span>
-                    <h2 class="kpi-value">@(Model.StatusDistribution.Count > 1 ? Model.StatusDistribution[1] : 0)</h2>
+                    <h2 class="kpi-value" id="kpiPausa">@(Model.StatusDistribution.Count > 1 ? Model.StatusDistribution[1] : 0)</h2>
                     <span class="kpi-sub text-amber">In attesa</span>
                 </div>
             </div>
@@ -45,7 +45,7 @@
                 <div class="kpi-icon"><i class="bi bi-check-all"></i></div>
                 <div class="kpi-content">
                     <span class="kpi-label">Sessioni Oggi</span>
-                    <h2 class="kpi-value">@Model.AllTodaySessions.Count</h2>
+                    <h2 class="kpi-value" id="kpiSessioni">@Model.AllTodaySessions.Count</h2>
                     <span class="kpi-sub text-rose">Attività totali</span>
                 </div>
             </div>
@@ -94,11 +94,11 @@
                         <button onclick="forceCloseAll()" class="btn btn-danger btn-sm px-3" style="background: linear-gradient(45deg, #ef4444, #b91c1c); border: none; border-radius: 8px;">
                             <i class="bi bi-stop-fill me-1"></i> TERMINA TUTTO
                         </button>
-                        <span class="badge bg-dark border border-secondary p-2 d-flex align-items-center">@activeCount / @totalCount ATTIVE</span>
+                        <span class="badge bg-dark border border-secondary p-2 d-flex align-items-center" id="activeCountBadge">@activeCount / @totalCount ATTIVE</span>
                     </div>
                 </div>
 
-                <div class="row g-3">
+                <div class="row g-3" id="stationsGrid">
                     @foreach (var st in Model.Stations) {
                         <div class="col-md-6 col-lg-4">
                             @if (st.ActiveSession != null) {
@@ -220,18 +220,30 @@
         if (!confirm('Vuoi terminare forzatamente questa sessione?')) return;
         fetch('/Home/ForceCloseSession/' + sessionId, { method: 'POST' })
             .then(res => res.json())
-            .then(data => { if (data.success) location.reload(); else alert('Errore: ' + data.message); });
+            .then(data => { if (data.success) updateRealtimeDashboard(); else alert('Errore: ' + data.message); });
     }
 
     function forceCloseAll() {
         if (!confirm('ATTENZIONE: Vuoi terminare TUTTE le sessioni attive?')) return;
         fetch('/Home/ForceCloseAll', { method: 'POST' })
             .then(res => res.json())
-            .then(data => { if (data.success) location.reload(); else alert('Errore: ' + data.message); });
+            .then(data => { if (data.success) updateRealtimeDashboard(); else alert('Errore: ' + data.message); });
     }
 
+    // Configurazione comune per i grafici
+    const commonOptions = {
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: {
+            x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.3)' } },
+            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: 'rgba(255,255,255,0.3)' } }
+        }
+    };
+
+    let prodChart, statusChart, topOpsChart;
+
     // BAR CHART: PRODUTTIVITÀ
-    new Chart(document.getElementById('prodBarChart').getContext('2d'), {
+    prodChart = new Chart(document.getElementById('prodBarChart').getContext('2d'), {
         type: 'bar',
         data: {
             labels: @Html.Raw(Json.Serialize(Model.HourlyLabels)),
@@ -245,7 +257,7 @@
     });
 
     // DOUGHNUT: STATO ASSET PRODUZIONE
-    new Chart(document.getElementById('statusChart').getContext('2d'), {
+    statusChart = new Chart(document.getElementById('statusChart').getContext('2d'), {
         type: 'doughnut',
         data: {
             datasets: [{
@@ -258,7 +270,7 @@
     });
 
     // HORIZONTAL BAR: TOP OPERATORI
-    new Chart(document.getElementById('topOpsChart').getContext('2d'), {
+    topOpsChart = new Chart(document.getElementById('topOpsChart').getContext('2d'), {
         type: 'bar',
         data: {
             labels: @Html.Raw(Json.Serialize(Model.TopOperatorNames)),
@@ -279,5 +291,97 @@
         }
     });
 
-    setTimeout(function() { location.reload(); }, 5000);
+    // AGGIORNAMENTO REAL-TIME SILENZIOSO E FLUIDO (SENZA SFARFALLIO)
+    function updateRealtimeDashboard() {
+        fetch('/Home/GetRealtimeData')
+            .then(res => res.json())
+            .then(data => {
+                // 1. Aggiorna KPI numerici
+                document.getElementById('kpiAvgHours').innerText = data.avgHoursPerOperator;
+                document.getElementById('kpiProduzione').innerText = data.statusDistribution[0] || 0;
+                document.getElementById('kpiPausa').innerText = data.statusDistribution[1] || 0;
+                document.getElementById('kpiSessioni').innerText = data.allTodaySessionsCount;
+
+                // 2. Aggiorna badge contatore in alto a destra
+                let activeCount = data.stations.filter(x => x.activeSession !== null).length;
+                let totalCount = data.stations.length;
+                document.getElementById('activeCountBadge').innerText = activeCount + ' / ' + totalCount + ' ATTIVE';
+
+                // 3. Aggiorna numeri della legenda
+                let legendItems = document.querySelectorAll('.status-legend .legend-item span.fw-bold');
+                if (legendItems.length >= 3) {
+                    legendItems[0].innerText = data.statusDistribution[0] || 0;
+                    legendItems[1].innerText = data.statusDistribution[1] || 0;
+                    legendItems[2].innerText = data.statusDistribution[2] || 0;
+                }
+
+                // 4. Aggiorna i grafici in-place (flicker-free)
+                prodChart.data.labels = data.hourlyLabels;
+                prodChart.data.datasets[0].data = data.hourlyData;
+                prodChart.update('none');
+
+                statusChart.data.datasets[0].data = data.statusDistribution;
+                statusChart.update('none');
+
+                topOpsChart.data.labels = data.topOperatorNames;
+                topOpsChart.data.datasets[0].data = data.topOperatorValues;
+                topOpsChart.update('none');
+
+                // 5. Ricostruisci la griglia delle postazioni in modo istantaneo
+                let gridHtml = '';
+                data.stations.forEach(st => {
+                    gridHtml += '<div class="col-md-6 col-lg-4">';
+                    if (st.activeSession) {
+                        let s = st.activeSession;
+                        let isProd = s.status.indexOf('Prod') !== -1 || s.status.indexOf('Lavorazione') !== -1;
+                        let cardClass = isProd ? 'active-prod' : 'active-pause';
+                        
+                        gridHtml += '<div class="station-card ' + cardClass + ' position-relative">';
+                        gridHtml += '  <button onclick="forceClose(' + s.id + ')" class="btn-close-session" title="Termina forzatamente">';
+                        gridHtml += '    <i class="bi bi-x-circle-fill"></i>';
+                        gridHtml += '  </button>';
+                        gridHtml += '  <div class="station-header">';
+                        gridHtml += '    <div class="station-icon">' + s.operatorName.substring(0, 1) + '</div>';
+                        gridHtml += '    <div class="station-title">';
+                        gridHtml += '      <div class="op-name">' + s.operatorName + '</div>';
+                        gridHtml += '      <div class="st-name text-truncate" style="max-width: 120px;">' + st.name + '</div>';
+                        gridHtml += '    </div>';
+                        gridHtml += '  </div>';
+                        gridHtml += '  <div class="station-body">';
+                        gridHtml += '    <div class="stat-row">';
+                        gridHtml += '      <span class="label">PC:</span>';
+                        gridHtml += '      <span class="value text-truncate" style="max-width: 100px;">' + s.pcName + '</span>';
+                        gridHtml += '    </div>';
+                        gridHtml += '    <div class="stat-row">';
+                        gridHtml += '      <span class="label">INIZIO:</span>';
+                        gridHtml += '      <span class="value">' + s.loginTime + '</span>';
+                        gridHtml += '    </div>';
+                        gridHtml += '    <div class="pulse-status mt-3">';
+                        gridHtml += '      <span class="pulse-dot"></span> ' + s.status.toUpperCase();
+                        gridHtml += '    </div>';
+                        gridHtml += '  </div>';
+                        gridHtml += '</div>';
+                    } else {
+                        gridHtml += '<div class="station-card empty">';
+                        gridHtml += '  <div class="station-header">';
+                        gridHtml += '    <div class="station-icon bg-dark text-muted"><i class="bi bi-power"></i></div>';
+                        gridHtml += '    <div class="station-title">';
+                        gridHtml += '      <div class="op-name text-muted">Disponibile</div>';
+                        gridHtml += '      <div class="st-name">' + st.name + '</div>';
+                        gridHtml += '    </div>';
+                        gridHtml += '  </div>';
+                        gridHtml += '  <div class="station-body text-center py-3">';
+                        gridHtml += '    <span class="text-white-50 x-small">Nessun operatore loggato</span>';
+                        gridHtml += '  </div>';
+                        gridHtml += '</div>';
+                    }
+                    gridHtml += '</div>';
+                });
+                document.getElementById('stationsGrid').innerHTML = gridHtml;
+            })
+            .catch(err => console.error('Errore durante l\'aggiornamento real-time:', err));
+    }
+
+    // Avvia il loop di aggiornamento automatico ogni 3 secondi (nessuno sfarfallio, reattivo al massimo)
+    setInterval(updateRealtimeDashboard, 3000);
 </script>

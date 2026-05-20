@@ -151,6 +151,96 @@ namespace DashboardAdmin.Controllers
                 return Json(new { success = true });
             } catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
         }
+
+        [HttpGet]
+        public IActionResult GetRealtimeData()
+        {
+            var model = new DashboardViewModel();
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+
+                    // 1. Carica TUTTE le postazioni reali
+                    string queryStations = "SELECT Id, Name, Department, PcName FROM Stations WHERE IsActive = 1 ORDER BY Name";
+                    using (SqlCommand cmd = new SqlCommand(queryStations, conn))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            model.Stations.Add(new StationStatusViewModel {
+                                Id = reader.GetInt32(0),
+                                Name = reader.GetString(1),
+                                Department = reader.IsDBNull(2) ? "" : reader.GetString(2),
+                                PcName = reader.IsDBNull(3) ? "" : reader.GetString(3)
+                            });
+                        }
+                    }
+
+                    // 2. Carica le sessioni di OGGI con JOIN su Operatori
+                    string queryToday = @"
+                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName 
+                        FROM Sessions s
+                        JOIN Operators o ON s.OperatorId = o.Id
+                        WHERE CAST(s.LoginTime AS DATE) = CAST(GETDATE() AS DATE)";
+                    
+                    using (SqlCommand cmd = new SqlCommand(queryToday, conn))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            var loginDate = reader.GetDateTime(3);
+                            var logoutDate = reader.IsDBNull(5) ? (DateTime?)null : reader.GetDateTime(5);
+                            
+                            var s = new SessionViewModel
+                            {
+                                Id = reader.GetInt32(0),
+                                OperatorName = reader.GetString(1),
+                                Station = reader.GetString(2),
+                                LoginTime = loginDate.ToString("HH:mm"),
+                                Status = reader.GetString(4),
+                                IsFinished = logoutDate.HasValue,
+                                PcName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                LoginTimeDate = loginDate,
+                                LogoutTimeDate = logoutDate
+                            };
+
+                            if (!s.IsFinished) {
+                                var station = model.Stations.Find(x => x.Name == s.Station);
+                                if (station != null) station.ActiveSession = s;
+                            }
+                            model.AllTodaySessions.Add(s);
+                        }
+                    }
+
+                    PrepareAnalytics(model);
+                }
+            }
+            catch { }
+
+            return Json(new {
+                avgHoursPerOperator = model.AvgHoursPerOperator,
+                statusDistribution = model.StatusDistribution,
+                allTodaySessionsCount = model.AllTodaySessions.Count,
+                stations = model.Stations.Select(st => new {
+                    id = st.Id,
+                    name = st.Name,
+                    activeSession = st.ActiveSession != null ? new {
+                        id = st.ActiveSession.Id,
+                        operatorName = st.ActiveSession.OperatorName,
+                        station = st.ActiveSession.Station,
+                        loginTime = st.ActiveSession.LoginTime,
+                        status = st.ActiveSession.Status,
+                        pcName = st.ActiveSession.PcName
+                    } : null
+                }).ToList(),
+                hourlyLabels = model.HourlyLabels,
+                hourlyData = model.HourlyData,
+                topOperatorNames = model.TopOperatorNames,
+                topOperatorValues = model.TopOperatorValues
+            });
+        }
     }
 
     public class DashboardViewModel {
