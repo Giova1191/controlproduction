@@ -1,24 +1,2 @@
-System.TypeInitializationException: The type initializer for 'Microsoft.Data.SqlClient.TdsParser' threw an exception.
- ---> System.TypeInitializationException: The type initializer for 'Microsoft.Data.SqlClient.SNILoadHandle' threw an exception.
- ---> System.DllNotFoundException: Dll was not found.
-   at Interop.Windows.Sni.SniNativeMethods.SNIInitialize(IntPtr pmo)
-   at Interop.Windows.Sni.SniNativeMethods.SNIInitialize(IntPtr pmo)
-   at Interop.Windows.Sni.SniNativeMethods.SniInitialize(IntPtr pmo)
-   at Microsoft.Data.SqlClient.SniNativeWrapper.SniInitialize()
-   at Microsoft.Data.SqlClient.SNILoadHandle..ctor()
-   at Microsoft.Data.SqlClient.SNILoadHandle..ctor()
-   at Microsoft.Data.SqlClient.SNILoadHandle..cctor()
-   --- End of inner exception stack trace ---
-   at Microsoft.Data.SqlClient.TdsParserStateObjectFactory.get_EncryptionOptions()
-   at Microsoft.Data.SqlClient.TdsParser..cctor()
-   --- End of inner exception stack trace ---
-   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.TryGetConnection(DbConnection owningObject, UInt32 waitForMultipleObjectsTimeout, Boolean allowCreate, Boolean onlyOneCheckConnection, DbConnectionOptions userOptions, DbConnectionInternal& connection)
-   at Microsoft.Data.SqlClient.ConnectionPool.WaitHandleDbConnectionPool.TryGetConnection(DbConnection owningObject, TaskCompletionSource`1 taskCompletionSource, DbConnectionOptions userOptions, DbConnectionInternal& connection)
-   at Microsoft.Data.SqlClient.SqlConnectionFactory.TryGetConnection(DbConnection owningConnection, TaskCompletionSource`1 retry, DbConnectionOptions userOptions, DbConnectionInternal oldConnection, DbConnectionInternal& connection)
-   at Microsoft.Data.ProviderBase.DbConnectionInternal.TryOpenConnectionInternal(DbConnection outerConnection, SqlConnectionFactory connectionFactory, TaskCompletionSource`1 retry, DbConnectionOptions userOptions)
-   at Microsoft.Data.ProviderBase.DbConnectionClosed.TryOpenConnection(DbConnection outerConnection, SqlConnectionFactory connectionFactory, TaskCompletionSource`1 retry, DbConnectionOptions userOptions)
-   at Microsoft.Data.SqlClient.SqlConnection.TryOpenInner(TaskCompletionSource`1 retry)
-   at Microsoft.Data.SqlClient.SqlConnection.TryOpen(TaskCompletionSource`1 retry, SqlConnectionOverrides overrides)
-   at Microsoft.Data.SqlClient.SqlConnection.Open(SqlConnectionOverrides overrides)
-   at Microsoft.Data.SqlClient.SqlConnection.Open()
-   at ProductionClient.LoginForm.UpdateHeartbeat()
+System.NullReferenceException: Object reference not set to an instance of an object.
+   at ProductionClient.LoginForm.UpdateHeartbeat() in C:\Users\Giovanni.diluca\.gemini\antigravity\scratch\MES_System\ProductionClient\LoginForm.cs:line 221
