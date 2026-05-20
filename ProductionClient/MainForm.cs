@@ -383,6 +383,28 @@ del ""%~f0""
                         cmd.Parameters.AddWithValue("@id", currentSessionId);
                         cmd.ExecuteNonQuery();
                     }
+
+                    // Gestione degli intervalli di pausa in tempo reale nel database
+                    if (status == "In Pausa")
+                    {
+                        string insertPause = "INSERT INTO SessionPauses (SessionId, PauseStart) VALUES (@sid, @now)";
+                        using (SqlCommand cmd = new SqlCommand(insertPause, conn))
+                        {
+                            cmd.Parameters.AddWithValue("@sid", currentSessionId);
+                            cmd.Parameters.AddWithValue("@now", DateTime.Now);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                    else if (status == "In Lavorazione")
+                    {
+                        string closePause = "UPDATE SessionPauses SET PauseEnd = @now WHERE SessionId = @sid AND PauseEnd IS NULL";
+                        using (SqlCommand cmd = new SqlCommand(closePause, conn))
+                        {
+                            cmd.Parameters.AddWithValue("@sid", currentSessionId);
+                            cmd.Parameters.AddWithValue("@now", DateTime.Now);
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
                 }
             }
             catch { }
@@ -396,6 +418,16 @@ del ""%~f0""
                 using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
                 {
                     conn.Open();
+
+                    // Assicura che l'eventuale pausa rimasta aperta al logout venga chiusa
+                    string closePause = "UPDATE SessionPauses SET PauseEnd = @now WHERE SessionId = @sid AND PauseEnd IS NULL";
+                    using (SqlCommand cmd = new SqlCommand(closePause, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@sid", currentSessionId);
+                        cmd.Parameters.AddWithValue("@now", DateTime.Now);
+                        cmd.ExecuteNonQuery();
+                    }
+
                     string query = "UPDATE Sessions SET LogoutTime = @logout, Status = @status, ReasonLogout = @reason WHERE Id = @id";
                     using (SqlCommand cmd = new SqlCommand(query, conn))
                     {

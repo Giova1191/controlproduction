@@ -108,6 +108,7 @@
                             <th>Ora Fine</th>
                             <th>Operatore</th>
                             <th>Postazione</th>
+                            <th>Pause Rilevate</th>
                             <th>Tempo Netto</th>
                             <th class="text-end pe-4">Stato</th>
                         </tr>
@@ -119,6 +120,21 @@
                                 <td>@(session.LogoutTime?.ToString("HH:mm") ?? "-- IN CORSO --")</td>
                                 <td class="text-white fw-bold">@session.OperatorName</td>
                                 <td class="text-info">@session.Station</td>
+                                <td>
+                                    @if (session.Pauses.Any())
+                                    {
+                                        @foreach (var p in session.Pauses)
+                                        {
+                                            <span class="badge bg-warning-soft text-warning border border-warning border-opacity-20 me-1 mb-1 d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 600; padding: 4px 8px;">
+                                                <i class="bi bi-pause-fill me-1"></i>@p.FormattedInterval
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-white-50 small">-</span>
+                                    }
+                                </td>
                                 <td class="fw-bold text-success">@session.Duration</td>
                                 <td class="text-end pe-4"><span class="badge bg-secondary opacity-75">@session.ReasonLogout</span></td>
                             </tr>
@@ -129,6 +145,10 @@
         </div>
     </div>
 </div>
+
+<style>
+    .bg-warning-soft { background: rgba(245, 158, 11, 0.1); }
+</style>
 
 @section Scripts {
     <script>

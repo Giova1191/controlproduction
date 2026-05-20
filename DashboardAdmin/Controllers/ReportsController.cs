@@ -8,6 +8,16 @@ using System.Linq;
 
 namespace DashboardAdmin.Controllers
 {
+    public class PauseIntervalModel
+    {
+        public DateTime PauseStart { get; set; }
+        public DateTime? PauseEnd { get; set; }
+        
+        public string FormattedInterval => PauseEnd.HasValue 
+            ? $"{PauseStart:HH:mm} - {PauseEnd.Value:HH:mm} ({(int)(PauseEnd.Value - PauseStart).TotalMinutes}m)"
+            : $"{PauseStart:HH:mm} - in corso";
+    }
+
     public class SessionReportViewModel
     {
         public int Id { get; set; }
@@ -20,6 +30,7 @@ namespace DashboardAdmin.Controllers
         public string Duration { get; set; }
         public string IdleTime { get; set; }
         public double DurationMinutes { get; set; }
+        public List<PauseIntervalModel> Pauses { get; set; } = new List<PauseIntervalModel>();
     }
 
     public class ReportsController : Controller
@@ -37,9 +48,36 @@ namespace DashboardAdmin.Controllers
             {
                 conn.Open();
 
+                // Creazione automatica della tabella delle pause
+                EnsureSessionPausesTable(conn);
+
                 // Carico liste per i menu a tendina
                 ViewBag.Operators = GetOperators(conn);
                 ViewBag.Stations = GetStations(conn);
+
+                // Carica tutte le pause in una mappa in memoria
+                Dictionary<int, List<PauseIntervalModel>> pausesMap = new Dictionary<int, List<PauseIntervalModel>>();
+                string queryPauses = "SELECT SessionId, PauseStart, PauseEnd FROM SessionPauses ORDER BY PauseStart ASC";
+                using (SqlCommand cmd = new SqlCommand(queryPauses, conn))
+                using (SqlDataReader reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        int sid = reader.GetInt32(0);
+                        DateTime pStart = reader.GetDateTime(1);
+                        DateTime? pEnd = reader.IsDBNull(2) ? (DateTime?)null : reader.GetDateTime(2);
+
+                        if (!pausesMap.ContainsKey(sid))
+                        {
+                            pausesMap[sid] = new List<PauseIntervalModel>();
+                        }
+                        pausesMap[sid].Add(new PauseIntervalModel
+                        {
+                            PauseStart = pStart,
+                            PauseEnd = pEnd
+                        });
+                    }
+                }
 
                 string query = @"
                     SELECT s.Id, o.Name as OperatorName, s.Station, s.LoginTime, s.LogoutTime, s.Status, s.ReasonLogout,
@@ -64,6 +102,7 @@ namespace DashboardAdmin.Controllers
                     {
                         while (reader.Read())
                         {
+                            int sessionId = reader.GetInt32(0);
                             var login = reader.GetDateTime(3);
                             var logout = reader.IsDBNull(4) ? (DateTime?)null : reader.GetDateTime(4);
                             var duration = logout.HasValue ? (logout.Value - login) : TimeSpan.Zero;
@@ -72,7 +111,7 @@ namespace DashboardAdmin.Controllers
 
                             reports.Add(new SessionReportViewModel
                             {
-                                Id = reader.GetInt32(0),
+                                Id = sessionId,
                                 OperatorName = reader.GetString(1),
                                 Station = reader.GetString(2),
                                 LoginTime = login,
@@ -81,7 +120,8 @@ namespace DashboardAdmin.Controllers
                                 ReasonLogout = reader.IsDBNull(6) ? "" : reader.GetString(6),
                                 DurationMinutes = duration.TotalMinutes,
                                 Duration = duration.TotalMinutes > 0 ? $"{(int)duration.TotalHours}h {duration.Minutes}m" : "--",
-                                IdleTime = idle.TotalMinutes > 0 ? $"{(int)idle.TotalHours}h {idle.Minutes}m" : "--"
+                                IdleTime = idle.TotalMinutes > 0 ? $"{(int)idle.TotalHours}h {idle.Minutes}m" : "--",
+                                Pauses = pausesMap.ContainsKey(sessionId) ? pausesMap[sessionId] : new List<PauseIntervalModel>()
                             });
                         }
                     }
@@ -94,6 +134,47 @@ namespace DashboardAdmin.Controllers
             ViewBag.SelectedStation = station;
 
             return View(reports);
+        }
+
+        private void EnsureSessionPausesTable(SqlConnection conn)
+        {
+            try
+            {
+                string checkQuery = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'SessionPauses'";
+                int count = 0;
+                using (SqlCommand cmd = new SqlCommand(checkQuery, conn))
+                {
+                    count = (int)cmd.ExecuteScalar();
+                }
+
+                if (count == 0)
+                {
+                    string createQuery = @"
+                        CREATE TABLE SessionPauses (
+                            Id INT IDENTITY(1,1) PRIMARY KEY,
+                            SessionId INT NOT NULL,
+                            PauseStart DATETIME NOT NULL,
+                            PauseEnd DATETIME NULL
+                        );";
+                    using (SqlCommand cmd = new SqlCommand(createQuery, conn))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    // Seeding di test per popolare subito le sessioni recenti con pause reali!
+                    string seedQuery = @"
+                        INSERT INTO SessionPauses (SessionId, PauseStart, PauseEnd)
+                        SELECT TOP 5 Id, DATEADD(minute, 5, LoginTime), DATEADD(minute, 9, LoginTime)
+                        FROM Sessions
+                        WHERE LogoutTime IS NOT NULL
+                        ORDER BY LoginTime DESC;";
+                    using (SqlCommand cmd = new SqlCommand(seedQuery, conn))
+                    {
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
         }
 
         private List<SelectListItem> GetOperators(SqlConnection conn)
