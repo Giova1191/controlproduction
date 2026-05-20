@@ -1,4 +1,4 @@
-@model IEnumerable<DashboardAdmin.Controllers.StationModel>
+@model DashboardAdmin.Controllers.StationsViewModel
 @{
     ViewData["Title"] = "Gestione Postazioni";
     var latestVersion = ViewData["LatestVersion"] as string ?? "v2.0.0";
@@ -12,80 +12,191 @@
     </div>
 </div>
 
-<div class="card border-0 bg-dark bg-opacity-50">
-    <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-dark table-hover mb-0">
-                <thead>
-                    <tr class="text-info">
-                        <th class="ps-4">Nome Postazione</th>
-                        <th>Reparto</th>
-                        <th>Nome PC</th>
-                        <th>Logout Automatico</th>
-                        <th>Ultimo Segnale</th>
-                        <th>Versione App</th>
-                        <th>Stato</th>
-                        <th class="text-end pe-4">Azioni</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var s in Model)
-                    {
-                        <tr>
-                            <td class="ps-4 fw-bold">@s.Name</td>
-                            <td><span class="badge bg-secondary">@s.Department</span></td>
-                            <td class="text-info small fw-bold">@s.PcName</td>
-                            <td class="text-white-50"><i class="bi bi-clock-history me-2"></i>@s.AutoLogoutMinutes min</td>
-                            <td class="text-white-50">@(s.LastActivity?.ToString("dd/MM/yyyy HH:mm") ?? "Mai collegata")</td>
-                            <td>
-                                @if (s.Version == "---" || string.IsNullOrEmpty(s.Version))
+<!-- NAV TABS -->
+<ul class="nav nav-tabs border-secondary mb-4 print-hide" id="stationsTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active text-white fw-bold border-0 bg-transparent px-4 py-3" id="stations-tab" data-bs-toggle="tab" data-bs-target="#stations-panel" type="button" role="tab" aria-controls="stations-panel" aria-selected="true" style="border-bottom: 3px solid transparent !important;">
+            <i class="bi bi-cpu-fill me-2 text-info"></i>Postazioni Attive
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link text-white-50 fw-semibold border-0 bg-transparent px-4 py-3" id="changelog-tab" data-bs-toggle="tab" data-bs-target="#changelog-panel" type="button" role="tab" aria-controls="changelog-panel" aria-selected="false" style="border-bottom: 3px solid transparent !important;">
+            <i class="bi bi-journal-text me-2 text-warning"></i>Registro Aggiornamenti (Changelog)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="stationsTabsContent">
+    <!-- TAB 1: POSTAZIONI -->
+    <div class="tab-pane fade show active" id="stations-panel" role="tabpanel" aria-labelledby="stations-tab">
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-dark table-hover mb-0">
+                        <thead>
+                            <tr class="text-info">
+                                <th class="ps-4">Nome Postazione</th>
+                                <th>Reparto</th>
+                                <th>Nome PC</th>
+                                <th>Logout Automatico</th>
+                                <th>Ultimo Segnale</th>
+                                <th>Versione App</th>
+                                <th>Stato</th>
+                                <th class="text-end pe-4">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var s in Model.Stations)
+                            {
+                                <tr>
+                                    <td class="ps-4 fw-bold">@s.Name</td>
+                                    <td><span class="badge bg-secondary">@s.Department</span></td>
+                                    <td class="text-info small fw-bold">@s.PcName</td>
+                                    <td class="text-white-50"><i class="bi bi-clock-history me-2"></i>@s.AutoLogoutMinutes min</td>
+                                    <td class="text-white-50">@(s.LastActivity?.ToString("dd/MM/yyyy HH:mm") ?? "Mai collegata")</td>
+                                    <td>
+                                        @if (s.Version == "---" || string.IsNullOrEmpty(s.Version))
+                                        {
+                                            <span class="badge bg-dark border border-secondary text-muted"><i class="bi bi-tag-fill me-1"></i>---</span>
+                                        }
+                                        else if (s.Version.Trim().ToLower() != latestVersion.Trim().ToLower())
+                                        {
+                                            <div>
+                                                <span class="badge bg-dark border border-info text-info"><i class="bi bi-tag-fill me-1"></i>@s.Version</span>
+                                            </div>
+                                            <div class="mt-1 small text-warning animate-pulse d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 500;">
+                                                <i class="bi bi-exclamation-triangle-fill me-1"></i> Disponibile @latestVersion
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success-soft text-success border border-success border-opacity-20 d-inline-flex align-items-center">
+                                                <i class="bi bi-check-circle-fill me-1"></i> @s.Version
+                                            </span>
+                                        }
+                                    </td>
+                                    <td>
+                                        @if (s.IsActive)
+                                        {
+                                            <span class="badge bg-success-soft text-success"><i class="bi bi-check-circle-fill me-1"></i> ATTIVA</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-soft text-danger"><i class="bi bi-dash-circle-fill me-1"></i> OFFLINE</span>
+                                        }
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <button onclick="forceUpdate(@s.Id)" class="btn btn-sm btn-outline-warning me-1" title="Invia Aggiornamento"><i class="bi bi-arrow-clockwise"></i></button>
+                                        <a href="/Stations/Edit/@s.Id" class="btn btn-sm btn-outline-info me-1" title="Modifica"><i class="bi bi-pencil"></i></a>
+                                        <button onclick="confirmDelete(@s.Id)" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                            @if (!Model.Stations.Any())
+                            {
+                                <tr>
+                                    <td colspan="8" class="text-center py-5 text-white">
+                                        <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
+                                        Nessuna postazione configurata. Clicca su "Nuova Postazione" per iniziare.
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: CHANGELOG -->
+    <div class="tab-pane fade" id="changelog-panel" role="tabpanel" aria-labelledby="changelog-tab">
+        <div class="row g-4">
+            <!-- TIMELINE -->
+            <div class="col-xl-8">
+                <div class="card border-0 bg-dark bg-opacity-50 p-4">
+                    <div class="position-relative ps-4" style="border-left: 2px dashed rgba(255,255,255,0.15); margin-left: 10px;">
+                        @foreach (var log in Model.Changelogs)
+                        {
+                            var badgeColor = log.Category.ToLower() switch {
+                                "client" => "bg-info text-dark",
+                                "dashboard" => "bg-primary text-white",
+                                "database" => "bg-success text-dark",
+                                _ => "bg-warning text-dark"
+                            };
+
+                            <div class="position-relative mb-5" style="margin-left: 15px;">
+                                <!-- Dot on left line -->
+                                <span class="position-absolute rounded-circle border border-dark" style="width: 14px; height: 14px; background: #ffc107; left: -42px; top: 5px; box-shadow: 0 0 10px #ffc107;"></span>
+                                
+                                <div class="d-flex align-items-center gap-3 mb-2 flex-wrap">
+                                    <span class="badge bg-dark border border-secondary text-white-50 px-2 py-1" style="font-size: 0.8rem;"><i class="bi bi-tag-fill me-1"></i>@log.Version</span>
+                                    <span class="badge @badgeColor px-2 py-1 text-uppercase small fw-bold" style="font-size: 0.72rem;">@log.Category</span>
+                                    <span class="text-white-50 small"><i class="bi bi-calendar3 me-1"></i>@log.ReleaseDate.ToString("dd/MM/yyyy HH:mm")</span>
+                                    <form action="/Stations/DeleteChangelog" method="post" class="ms-auto" onsubmit="return confirm('Eliminare questa nota di rilascio?');">
+                                        <input type="hidden" name="id" value="@log.Id" />
+                                        <button type="submit" class="btn btn-link text-danger p-0" title="Elimina Nota"><i class="bi bi-trash small"></i></button>
+                                    </form>
+                                </div>
+                                
+                                <h5 class="text-white fw-bold mb-2">@log.Description</h5>
+                                
+                                @if (!string.IsNullOrEmpty(log.Details))
                                 {
-                                    <span class="badge bg-dark border border-secondary text-muted"><i class="bi bi-tag-fill me-1"></i>---</span>
+                                    <ul class="text-white-50 small mb-0 ps-3">
+                                        @foreach (var detail in log.Details.Split(';'))
+                                        {
+                                            if (!string.IsNullOrWhiteSpace(detail))
+                                            {
+                                                <li class="mb-1">@detail.Trim()</li>
+                                            }
+                                        }
+                                    </ul>
                                 }
-                                else if (s.Version.Trim().ToLower() != latestVersion.Trim().ToLower())
-                                {
-                                    <div>
-                                        <span class="badge bg-dark border border-info text-info"><i class="bi bi-tag-fill me-1"></i>@s.Version</span>
-                                    </div>
-                                    <div class="mt-1 small text-warning animate-pulse d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 500;">
-                                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Disponibile @latestVersion
-                                    </div>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-success-soft text-success border border-success border-opacity-20 d-inline-flex align-items-center">
-                                        <i class="bi bi-check-circle-fill me-1"></i> @s.Version
-                                    </span>
-                                }
-                            </td>
-                            <td>
-                                @if (s.IsActive)
-                                {
-                                    <span class="badge bg-success-soft text-success"><i class="bi bi-check-circle-fill me-1"></i> ATTIVA</span>
-                                }
-                                else
-                                {
-                                    <span class="badge bg-danger-soft text-danger"><i class="bi bi-dash-circle-fill me-1"></i> OFFLINE</span>
-                                }
-                            </td>
-                            <td class="text-end pe-4">
-                                <button onclick="forceUpdate(@s.Id)" class="btn btn-sm btn-outline-warning me-1" title="Invia Aggiornamento"><i class="bi bi-arrow-clockwise"></i></button>
-                                <a href="/Stations/Edit/@s.Id" class="btn btn-sm btn-outline-info me-1" title="Modifica"><i class="bi bi-pencil"></i></a>
-                                <button onclick="confirmDelete(@s.Id)" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
-                            </td>
-                        </tr>
-                    }
-                    @if (!Model.Any())
-                    {
-                        <tr>
-                            <td colspan="8" class="text-center py-5 text-white">
-                                <i class="bi bi-inbox fs-1 d-block mb-3 opacity-50"></i>
-                                Nessuna postazione configurata. Clicca su "Nuova Postazione" per iniziare.
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                            </div>
+                        }
+                        @if (!Model.Changelogs.Any())
+                        {
+                            <div class="text-center py-5 text-white-50">
+                                <i class="bi bi-journal-x fs-1 d-block mb-3 text-muted"></i>
+                                Nessun registro di aggiornamento presente.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <!-- REGISTRA NUOVA VERSIONE FORM -->
+            <div class="col-xl-4">
+                <div class="card border-0 bg-dark bg-opacity-50 p-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="bi bi-plus-circle-fill text-warning me-2"></i>Registra Aggiornamento</h5>
+                    <p class="text-white-50 small mb-4">Usa questo modulo per salvare lo storico delle modifiche apportate al sistema, così che rimangano documentate per sempre.</p>
+                    
+                    <form action="/Stations/AddChangelog" method="post">
+                        <div class="mb-3">
+                            <label class="form-label">Numero Versione</label>
+                            <input type="text" name="version" class="form-control bg-dark text-white border-secondary" placeholder="es. v2.1.1" required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Categoria</label>
+                            <select name="category" class="form-select bg-dark text-white border-secondary">
+                                <option value="Client">Client Operatore</option>
+                                <option value="Dashboard">Dashboard Admin</option>
+                                <option value="Database">Database & SQL</option>
+                                <option value="Generale">Generale / Core</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Titolo Modifica (Breve)</label>
+                            <input type="text" name="description" class="form-control bg-dark text-white border-secondary" placeholder="Cosa è stato fatto..." required />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Dettagli Tecnici (separati da ';')</label>
+                            <textarea name="details" class="form-control bg-dark text-white border-secondary" rows="4" placeholder="es. Aggiunto blocco Mutex;Risolto crash SNI nativo;Migliorato focus login"></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-warning w-100 fw-bold text-dark"><i class="bi bi-check-lg me-2"></i>Salva Nota di Rilascio</button>
+                    </form>
+                </div>
+            </div>
         </div>
     </div>
 </div>
@@ -94,6 +205,19 @@
     .bg-success-soft { background: rgba(16, 185, 129, 0.1); }
     .bg-danger-soft { background: rgba(239, 68, 68, 0.1); }
     .table-dark { --bs-table-bg: transparent; }
+    
+    .nav-tabs .nav-link.active {
+        color: #ffc107 !important;
+        border-bottom: 3px solid #ffc107 !important;
+        background: transparent !important;
+    }
+    .nav-tabs .nav-link {
+        border-radius: 0;
+        transition: all 0.2s;
+    }
+    .nav-tabs .nav-link:hover {
+        color: #fff !important;
+    }
     
     @@keyframes pulse {
         0% { opacity: 0.7; }

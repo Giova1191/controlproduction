@@ -15,7 +15,9 @@ namespace DashboardAdmin.Controllers
 
         public IActionResult Index()
         {
-            var stations = new List<StationModel>();
+            EnsureChangelogsTableCreated();
+
+            var viewModel = new StationsViewModel();
             try
             {
                 using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
@@ -27,7 +29,7 @@ namespace DashboardAdmin.Controllers
                     {
                         while (reader.Read())
                         {
-                            stations.Add(new StationModel
+                            viewModel.Stations.Add(new StationModel
                             {
                                 Id = reader.GetInt32(0),
                                 Name = reader.GetString(1),
@@ -40,12 +42,126 @@ namespace DashboardAdmin.Controllers
                             });
                         }
                     }
+
+                    // Carica tutti i log di aggiornamento dal database
+                    string queryLogs = "SELECT Id, Version, ReleaseDate, Category, Description, Details FROM Changelogs ORDER BY ReleaseDate DESC";
+                    using (SqlCommand cmd = new SqlCommand(queryLogs, conn))
+                    using (SqlDataReader reader = cmd.ExecuteReader())
+                    {
+                        while (reader.Read())
+                        {
+                            viewModel.Changelogs.Add(new ChangelogModel
+                            {
+                                Id = reader.GetInt32(0),
+                                Version = reader.GetString(1),
+                                ReleaseDate = reader.GetDateTime(2),
+                                Category = reader.GetString(3),
+                                Description = reader.GetString(4),
+                                Details = reader.IsDBNull(5) ? "" : reader.GetString(5)
+                            });
+                        }
+                    }
                 }
             }
             catch { }
 
             ViewData["LatestVersion"] = GetLatestClientVersion();
-            return View(stations);
+            return View(viewModel);
+        }
+
+        private void EnsureChangelogsTableCreated()
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+                    string checkQuery = "SELECT * FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_NAME = 'Changelogs'";
+                    bool exists = false;
+                    using (SqlCommand cmd = new SqlCommand(checkQuery, conn))
+                    {
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            exists = reader.HasRows;
+                        }
+                    }
+
+                    if (!exists)
+                    {
+                        string createQuery = @"
+                            CREATE TABLE Changelogs (
+                                Id INT IDENTITY(1,1) PRIMARY KEY,
+                                Version VARCHAR(50) NOT NULL,
+                                ReleaseDate DATETIME DEFAULT GETDATE(),
+                                Category VARCHAR(50) NOT NULL,
+                                Description NVARCHAR(MAX) NOT NULL,
+                                Details NVARCHAR(MAX) NULL
+                            );";
+                        using (SqlCommand cmd = new SqlCommand(createQuery, conn))
+                        {
+                            cmd.ExecuteNonQuery();
+                        }
+
+                        // Inseriamo dei log iniziali storici di prova per far vedere subito un andamento bellissimo!
+                        string insertSeeds = @"
+                            INSERT INTO Changelogs (Version, ReleaseDate, Category, Description, Details) VALUES 
+                            ('v2.0.0', '2026-05-10 09:00:00', 'Core', 'Lancio iniziale della suite MES 4.0', 'Architettura client-server basata su .NET Core;Gestione postazioni centralizzata;Interfaccia operatore a schermo intero'),
+                            ('v2.0.5', '2026-05-15 14:30:00', 'Client', 'Logout automatico universale per inattività', 'Monitoraggio globale di mouse e tastiera;Disconnessione indipendente dallo stato di produzione;Prevenzione accessi non autorizzati'),
+                            ('v2.0.7', '2026-05-16 11:15:00', 'Client', 'Gestione singola istanza tramite Mutex di sistema', 'Risoluzione problema delle sessioni fantasma in background;Chiusura automatica dei duplicati dell''applicazione client'),
+                            ('v2.0.8', '2026-05-17 10:00:00', 'Database', 'Risoluzione errore DLL SqlClient nativa (SNI)', 'Abilitato managed networking su Windows nel client;Supporto completo alle build a file singolo auto-estraente'),
+                            ('v2.0.9', '2026-05-18 16:45:00', 'Client', 'Forzatura in primo piano (TopMost) al ripristino login', 'Logica minimize-then-maximize per superare le restrizioni di focus di Windows;LoginForm sempre massimizzata a schermo intero'),
+                            ('v2.1.0', '2026-05-20 15:00:00', 'Dashboard', 'Dashboard Realtime Flicker-Free e Calcolo Costi', 'Aggiornamento dati tramite endpoint JSON asincrono (AJAX) ogni 3 secondi;Risoluzione crash dei grafici;Aggiunto banner test calcolo costi');";
+                        using (SqlCommand cmd = new SqlCommand(insertSeeds, conn))
+                        {
+                            cmd.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
+        [HttpPost]
+        public IActionResult AddChangelog(string version, string category, string description, string details)
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+                    string query = "INSERT INTO Changelogs (Version, Category, Description, Details) VALUES (@v, @c, @d, @de)";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@v", version ?? "");
+                        cmd.Parameters.AddWithValue("@c", category ?? "Client");
+                        cmd.Parameters.AddWithValue("@d", description ?? "");
+                        cmd.Parameters.AddWithValue("@de", details ?? "");
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
+            return RedirectToAction("Index");
+        }
+
+        [HttpPost]
+        public IActionResult DeleteChangelog(int id)
+        {
+            try
+            {
+                using (SqlConnection conn = new SqlConnection(_config.GetConnectionString("DefaultConnection")))
+                {
+                    conn.Open();
+                    string query = "DELETE FROM Changelogs WHERE Id = @id";
+                    using (SqlCommand cmd = new SqlCommand(query, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@id", id);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
+            return RedirectToAction("Index");
         }
 
         [HttpGet]
@@ -237,5 +353,21 @@ namespace DashboardAdmin.Controllers
         public int AutoLogoutMinutes { get; set; } = 480;
         public DateTime? LastActivity { get; set; }
         public string Version { get; set; }
+    }
+
+    public class ChangelogModel
+    {
+        public int Id { get; set; }
+        public string Version { get; set; }
+        public DateTime ReleaseDate { get; set; }
+        public string Category { get; set; }
+        public string Description { get; set; }
+        public string Details { get; set; }
+    }
+
+    public class StationsViewModel
+    {
+        public List<StationModel> Stations { get; set; } = new List<StationModel>();
+        public List<ChangelogModel> Changelogs { get; set; } = new List<ChangelogModel>();
     }
 }
