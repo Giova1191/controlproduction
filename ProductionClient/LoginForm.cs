@@ -177,7 +177,8 @@ namespace ProductionClient
                     if (stationId == 0)
                     {
                         string pcName = Environment.MachineName;
-                        string findQuery = "SELECT Id, Name FROM Stations WHERE PcName = @pc AND IsActive = 1";
+                        string findQuery = "SELECT Id, Name, Version FROM Stations WHERE PcName = @pc AND IsActive = 1";
+                        string dbVersion = "";
                         using (SqlCommand cmd = new SqlCommand(findQuery, conn))
                         {
                             cmd.Parameters.AddWithValue("@pc", pcName);
@@ -187,8 +188,16 @@ namespace ProductionClient
                                 {
                                     stationId = reader.GetInt32(0);
                                     stationName = reader.GetString(1);
+                                    dbVersion = reader.IsDBNull(2) ? "" : reader.GetString(2);
                                 }
                             }
+                        }
+
+                        // Se la versione registrata nel database è diversa dalla versione dell'eseguibile corrente,
+                        // allora l'aggiornamento è stato completato con successo su questa postazione!
+                        if (stationId > 0 && !string.IsNullOrEmpty(dbVersion) && dbVersion.Trim().ToLower() != DbConfig.AppVersion.Trim().ToLower())
+                        {
+                            LogTelemetryUpdate(conn, stationId, stationName, dbVersion, DbConfig.AppVersion, "Success", "Aggiornamento completato con successo");
                         }
                     }
 
@@ -271,11 +280,54 @@ del ""%~f0""
                 if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
                 Application.Exit();
             }
-            catch
+            catch (Exception ex)
             {
+                try
+                {
+                    using (SqlConnection conn = new SqlConnection(DbConfig.ConnectionString))
+                    {
+                        conn.Open();
+                        LogTelemetryUpdate(conn, stationId, stationName, DbConfig.AppVersion, "Errore", "Failed", "Errore copia file: " + ex.Message);
+                    }
+                }
+                catch { }
+
                 ResetUpdateFlag();
                 loginHeartbeatTimer.Start();
             }
+        }
+
+        private void LogTelemetryUpdate(SqlConnection conn, int sid, string sname, string oldVer, string newVer, string status, string defaultDesc)
+        {
+            try
+            {
+                string desc = defaultDesc;
+                string checkChangelog = "SELECT Description FROM Changelogs WHERE Version = @v";
+                using (SqlCommand cmd = new SqlCommand(checkChangelog, conn))
+                {
+                    cmd.Parameters.AddWithValue("@v", newVer);
+                    var res = cmd.ExecuteScalar();
+                    if (res != null && res != DBNull.Value)
+                    {
+                        desc = res.ToString();
+                    }
+                }
+
+                string insertLog = @"
+                    INSERT INTO UpdateLogs (StationId, StationName, OldVersion, NewVersion, LogDate, Description, Status)
+                    VALUES (@sid, @sname, @old, @new, GETDATE(), @desc, @status)";
+                using (SqlCommand cmd = new SqlCommand(insertLog, conn))
+                {
+                    cmd.Parameters.AddWithValue("@sid", sid);
+                    cmd.Parameters.AddWithValue("@sname", sname ?? "Postazione");
+                    cmd.Parameters.AddWithValue("@old", oldVer ?? "---");
+                    cmd.Parameters.AddWithValue("@new", newVer ?? "---");
+                    cmd.Parameters.AddWithValue("@desc", desc ?? "");
+                    cmd.Parameters.AddWithValue("@status", status ?? "Success");
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch { }
         }
 
         private void ResetUpdateFlag()
