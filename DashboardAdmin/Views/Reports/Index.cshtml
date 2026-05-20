@@ -166,6 +166,42 @@
             });
         });
 
+        // AGGIORNAMENTO AUTOMATICO DEI REPORT IN BACKGROUND (FLUIDO E SENZA SFARFALLIO)
+        function updateReportsData() {
+            // Effettua la fetch della stessa pagina con i filtri attuali
+            fetch(window.location.href)
+                .then(res => res.text())
+                .then(html => {
+                    let parser = new DOMParser();
+                    let doc = parser.parseFromString(html, 'text/html');
+
+                    // 1. Aggiorna la tabella del Riepilogo Totali
+                    let newSummary = doc.querySelector('#summaryTable tbody');
+                    let currentSummary = document.querySelector('#summaryTable tbody');
+                    if (newSummary && currentSummary) {
+                        currentSummary.innerHTML = newSummary.innerHTML;
+                    }
+
+                    // 2. Aggiorna la tabella del Dettaglio Log (con le nuove pause rilevate)
+                    let newReport = doc.querySelector('#reportTable tbody');
+                    let currentReport = document.querySelector('#reportTable tbody');
+                    if (newReport && currentReport) {
+                        currentReport.innerHTML = newReport.innerHTML;
+                    }
+                })
+                .catch(err => console.error('Errore durante il refresh automatico dei report:', err));
+        }
+
+        // Rileva la frequenza di aggiornamento dalle impostazioni di localStorage (default 3s)
+        var refreshInterval = parseInt(localStorage.getItem('refreshRate'));
+        if (isNaN(refreshInterval)) {
+            refreshInterval = 3000;
+        }
+
+        if (refreshInterval > 0) {
+            setInterval(updateReportsData, refreshInterval);
+        }
+
         function exportToExcel() {
             var activeTab = document.querySelector('.tab-pane.show.active table');
             var wb = XLSX.utils.table_to_book(activeTab, { sheet: "MES Report" });
