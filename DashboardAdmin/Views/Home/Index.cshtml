@@ -382,6 +382,13 @@
             .catch(err => console.error('Errore durante l\'aggiornamento real-time:', err));
     }
 
-    // Avvia il loop di aggiornamento automatico ogni 3 secondi (nessuno sfarfallio, reattivo al massimo)
-    setInterval(updateRealtimeDashboard, 3000);
+    // Rileva l'intervallo dalle impostazioni salvate in localStorage (default 3 secondi)
+    var refreshInterval = parseInt(localStorage.getItem('refreshRate'));
+    if (isNaN(refreshInterval)) {
+        refreshInterval = 3000;
+    }
+
+    if (refreshInterval > 0) {
+        setInterval(updateRealtimeDashboard, refreshInterval);
+    }
 </script>

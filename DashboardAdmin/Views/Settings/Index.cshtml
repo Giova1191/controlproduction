@@ -1,92 +1,244 @@
+@model DashboardAdmin.Controllers.SettingsViewModel
 @{
-    ViewData["Title"] = "Impostazioni e Costi Macchina";
+    ViewData["Title"] = "Impostazioni";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h1 class="h3">Impostazioni Sistema & Analisi Costi</h1>
-    <button class="btn btn-outline-light print-hide" onclick="window.print()"><i class="bi bi-printer me-2"></i>Stampa Pagina</button>
+    <h1 class="h3 text-white fw-bold"><i class="bi bi-gear-fill me-2 text-primary"></i>Impostazioni di Sistema</h1>
 </div>
 
-<div class="row g-4">
-    <!-- Configurazione Standby -->
-    <div class="col-md-12 print-hide">
-        <div class="card border-0 bg-dark bg-opacity-50 h-100">
-            <div class="card-header bg-transparent border-bottom border-secondary py-3">
-                <h5 class="mb-0"><i class="bi bi-clock-history text-info me-2"></i>Timeout Inattività (Standby Automatico)</h5>
+<!-- NAV TABS -->
+<ul class="nav nav-tabs border-secondary mb-4 print-hide" id="settingsTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active text-white fw-semibold border-0 bg-transparent px-4 py-3" id="pref-tab" data-bs-toggle="tab" data-bs-target="#pref-panel" type="button" role="tab" aria-controls="pref-panel" aria-selected="true" style="border-bottom: 3px solid transparent !important;">
+            <i class="bi bi-palette-fill me-2 text-info"></i>Preferenze Interfaccia
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link text-white-50 fw-semibold border-0 bg-transparent px-4 py-3" id="telemetry-tab" data-bs-toggle="tab" data-bs-target="#telemetry-panel" type="button" role="tab" aria-controls="telemetry-panel" aria-selected="false" style="border-bottom: 3px solid transparent !important;">
+            <i class="bi bi-cpu me-2 text-warning"></i>Telemetria Aggiornamenti
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link text-white-50 fw-semibold border-0 bg-transparent px-4 py-3" id="changelog-tab" data-bs-toggle="tab" data-bs-target="#changelog-panel" type="button" role="tab" aria-controls="changelog-panel" aria-selected="false" style="border-bottom: 3px solid transparent !important;">
+            <i class="bi bi-journal-text me-2 text-success"></i>Storico Versioni (Changelog)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="settingsTabsContent">
+    <!-- TAB 1: PREFERENZE INTERFACCIA -->
+    <div class="tab-pane fade show active" id="pref-panel" role="tabpanel" aria-labelledby="pref-tab">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card border-0 bg-dark bg-opacity-50 p-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="bi bi-display text-info me-2"></i>Tema Visivo</h5>
+                    <p class="text-white-50 small mb-4">Scegli l'aspetto grafico che preferisci per il pannello di controllo. L'impostazione si applica istantaneamente.</p>
+                    
+                    <div class="d-flex gap-3 mb-4">
+                        <button onclick="setTheme('dark')" id="theme-dark-btn" class="btn btn-outline-secondary w-50 py-3 fw-bold d-flex flex-column align-items-center gap-2">
+                            <i class="bi bi-moon-stars-fill fs-3"></i>
+                            Tema Scuro
+                        </button>
+                        <button onclick="setTheme('light')" id="theme-light-btn" class="btn btn-outline-secondary w-50 py-3 fw-bold d-flex flex-column align-items-center gap-2">
+                            <i class="bi bi-sun-fill fs-3"></i>
+                            Tema Chiaro
+                        </button>
+                    </div>
+                </div>
             </div>
-            <div class="card-body">
-                <p class="text-muted small">Imposta dopo quanto tempo di inattività (mouse/tastiera fermi) il sistema deve mettere in pausa l'operatore sulla postazione.</p>
-                <div class="row g-2 align-items-center">
-                    <div class="col-auto">
-                        <input type="number" class="form-control" value="5" min="1">
-                    </div>
-                    <div class="col-auto">
-                        <select class="form-select bg-secondary text-white border-0">
-                            <option value="sec">Secondi</option>
-                            <option value="min" selected>Minuti</option>
-                            <option value="hr">Ore</option>
+
+            <div class="col-md-6">
+                <div class="card border-0 bg-dark bg-opacity-50 p-4">
+                    <h5 class="text-white fw-bold mb-3"><i class="bi bi-arrow-repeat text-info me-2"></i>Frequenza Aggiornamento Dashboard</h5>
+                    <p class="text-white-50 small mb-4">Determina la velocità del refresh asincrono asportato per i grafici e le tabelle nella Dashboard principale.</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label small text-white-50">Intervallo di caricamento dati</label>
+                        <select id="refreshRateSelect" onchange="setRefreshRate(this.value)" class="form-select bg-dark text-white border-secondary">
+                            <option value="3000">3 Secondi (Consigliato - Tempo reale)</option>
+                            <option value="5000">5 Secondi</option>
+                            <option value="10000">10 Secondi</option>
+                            <option value="0">Manuale (Nessun refresh automatico)</option>
                         </select>
-                    </div>
-                    <div class="col-auto">
-                        <button class="btn btn-primary"><i class="bi bi-save me-2"></i>Salva Impostazione</button>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Gestione Postazioni e Costi Macchina -->
-    <div class="col-md-12">
-        <div class="card border-0 bg-dark bg-opacity-50 h-100">
-            <div class="card-header bg-transparent border-bottom border-secondary py-3 d-flex justify-content-between align-items-center">
-                <h5 class="mb-0"><i class="bi bi-pc-display text-info me-2"></i>Postazioni e Costo Macchina</h5>
-            </div>
-            <div class="card-body p-0">
+    <!-- TAB 2: TELEMETRIA AGGIORNAMENTI -->
+    <div class="tab-pane fade" id="telemetry-panel" role="tabpanel" aria-labelledby="telemetry-tab">
+        <div class="card border-0 bg-dark bg-opacity-50 p-4">
+            <h5 class="text-white fw-bold mb-3"><i class="bi bi-cpu text-warning me-2"></i>Log Telemetria di Sistema</h5>
+            <p class="text-white-50 small mb-4">Tutti i passaggi e le telemetrie software dei client di produzione sul campo vengono salvati ed esposti qui in modalità di sola lettura.</p>
+            
+            <div class="table-responsive">
                 <table class="table table-dark table-hover mb-0">
                     <thead>
-                        <tr>
-                            <th class="ps-4">Nome Host (PC)</th>
-                            <th>Nome Visualizzato</th>
-                            <th>Reparto</th>
-                            <th>Costo</th>
-                            <th>Unità di Misura</th>
-                            <th class="text-end pe-4 print-hide">Azioni</th>
+                        <tr class="text-info">
+                            <th class="ps-3" style="width: 155px;">Data e Ora</th>
+                            <th>Postazione</th>
+                            <th style="width: 140px;">Versione</th>
+                            <th>Cosa Include</th>
+                            <th class="text-end pe-3" style="width: 110px;">Stato</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">DESKTOP-8A9B2</span></td>
-                            <td class="align-middle"><strong>Taglio Laser 1</strong></td>
-                            <td class="align-middle">Reparto Taglio</td>
-                            <td class="align-middle text-warning">€ 25.00</td>
-                            <td class="align-middle text-muted">/ Ora</td>
-                            <td class="text-end pe-4 print-hide">
-                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">LAPTOP-PROD-02</span></td>
-                            <td class="align-middle"><strong>Assemblaggio A</strong></td>
-                            <td class="align-middle">Reparto Assemblaggio</td>
-                            <td class="align-middle text-warning">€ 0.30</td>
-                            <td class="align-middle text-muted">/ Minuto</td>
-                            <td class="text-end pe-4 print-hide">
-                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="ps-4 align-middle"><span class="text-secondary font-monospace">WIN-PRESSA-01</span></td>
-                            <td class="align-middle"><strong>Pressa Idraulica</strong></td>
-                            <td class="align-middle">Reparto Meccanico</td>
-                            <td class="align-middle text-warning">€ 200.00</td>
-                            <td class="align-middle text-muted">/ Giorno</td>
-                            <td class="text-end pe-4 print-hide">
-                                <button class="btn btn-sm btn-outline-light"><i class="bi bi-pencil"></i></button>
-                            </td>
-                        </tr>
+                        @foreach (var log in Model.UpdateLogs)
+                        {
+                            var statusBadgeClass = log.Status.ToLower() switch {
+                                "success" => "bg-success-soft text-success border-success border-opacity-20",
+                                "failed" => "bg-danger-soft text-danger border-danger border-opacity-20",
+                                _ => "bg-warning-soft text-warning border-warning border-opacity-20"
+                            };
+                            
+                            var statusDotColor = log.Status.ToLower() switch {
+                                "success" => "#10b981",
+                                "failed" => "#ef4444",
+                                _ => "#f59e0b"
+                            };
+
+                            <tr>
+                                <td class="ps-3 text-white-50 small align-middle">@log.LogDate.ToString("dd/MM/yyyy HH:mm:ss")</td>
+                                <td class="fw-semibold text-white align-middle">@log.StationName</td>
+                                <td class="align-middle">
+                                    <span class="badge bg-dark border border-secondary text-white-50 px-2 py-1 small">
+                                        @log.OldVersion <i class="bi bi-arrow-right mx-1 text-info"></i> @log.NewVersion
+                                    </span>
+                                </td>
+                                <td class="text-white-50 small align-middle">@log.Description</td>
+                                <td class="text-end pe-3 align-middle">
+                                    <span class="badge @statusBadgeClass border px-2 py-1 d-inline-flex align-items-center" style="font-size: 0.75rem; font-weight: 600;">
+                                        <span class="rounded-circle me-1 animate-pulse" style="width: 7px; height: 7px; background-color: @statusDotColor; box-shadow: 0 0 6px @statusDotColor;"></span>
+                                        @log.Status.ToUpper()
+                                    </span>
+                                </td>
+                            </tr>
+                        }
                     </tbody>
                 </table>
             </div>
         </div>
     </div>
+
+    <!-- TAB 3: STORICO VERSIONI -->
+    <div class="tab-pane fade" id="changelog-panel" role="tabpanel" aria-labelledby="changelog-tab">
+        <div class="card border-0 bg-dark bg-opacity-50 p-4">
+            <h5 class="text-white fw-bold mb-3"><i class="bi bi-journal-text text-success me-2"></i>Linea del Tempo Rilasci MES</h5>
+            <p class="text-white-50 small mb-4">Cronologia dei rilasci del software compilati sul server centrale e rilevati in tempo reale.</p>
+
+            <div class="position-relative ps-3" style="border-left: 2px dashed rgba(255,255,255,0.15); margin-left: 10px;">
+                @foreach (var log in Model.Changelogs)
+                {
+                    var badgeColor = log.Category.ToLower() switch {
+                        "client" => "bg-info text-dark",
+                        "dashboard" => "bg-primary text-white",
+                        "database" => "bg-success text-dark",
+                        _ => "bg-warning text-dark"
+                    };
+
+                    <div class="position-relative mb-4" style="margin-left: 15px;">
+                        <!-- Dot on left line -->
+                        <span class="position-absolute rounded-circle border border-dark timeline-dot" style="width: 12px; height: 12px; background: #ffc107; left: -33px; top: 5px; box-shadow: 0 0 8px #ffc107;"></span>
+                        
+                        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                            <span class="badge bg-dark border border-secondary text-white-50 px-2 py-1" style="font-size: 0.75rem;"><i class="bi bi-tag-fill me-1"></i>@log.Version</span>
+                            <span class="badge @badgeColor px-2 py-1 text-uppercase small fw-bold" style="font-size: 0.65rem;">@log.Category</span>
+                            <span class="text-white-50 small" style="font-size: 0.72rem;"><i class="bi bi-calendar3 me-1"></i>@log.ReleaseDate.ToString("dd/MM/yyyy")</span>
+                        </div>
+                        
+                        <h6 class="text-white fw-bold mb-1" style="font-size: 0.92rem;">@log.Description</h6>
+                        
+                        @if (!string.IsNullOrEmpty(log.Details))
+                        {
+                            <ul class="text-white-50 small mb-0 ps-3" style="font-size: 0.8rem;">
+                                @foreach (var detail in log.Details.Split(';'))
+                                {
+                                    if (!string.IsNullOrWhiteSpace(detail))
+                                    {
+                                        <li class="mb-1">@detail.Trim()</li>
+                                    }
+                                }
+                            </ul>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
 </div>
+
+<style>
+    .bg-success-soft { background: rgba(16, 185, 129, 0.1); }
+    .bg-danger-soft { background: rgba(239, 68, 68, 0.1); }
+    .bg-warning-soft { background: rgba(245, 158, 11, 0.1); }
+    .table-dark { --bs-table-bg: transparent; }
+    
+    .nav-tabs .nav-link.active {
+        color: #ffc107 !important;
+        border-bottom: 3px solid #ffc107 !important;
+        background: transparent !important;
+    }
+    .nav-tabs .nav-link {
+        border-radius: 0;
+        transition: all 0.2s;
+    }
+    .nav-tabs .nav-link:hover {
+        color: #fff !important;
+    }
+    
+    @@keyframes pulse {
+        0% { opacity: 0.6; }
+        50% { opacity: 1; }
+        100% { opacity: 0.6; }
+    }
+    .animate-pulse {
+        animation: pulse 1.5s infinite ease-in-out;
+    }
+</style>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function() {
+            // Inizializza pulsanti tema
+            var currentTheme = localStorage.getItem("theme") || "dark";
+            updateThemeUI(currentTheme);
+
+            // Inizializza refresh rate
+            var currentRefresh = localStorage.getItem("refreshRate") || "3000";
+            document.getElementById("refreshRateSelect").value = currentRefresh;
+        });
+
+        function setTheme(theme) {
+            localStorage.setItem("theme", theme);
+            if (theme === "light") {
+                document.documentElement.classList.add("light-theme");
+            } else {
+                document.documentElement.classList.remove("light-theme");
+            }
+            updateThemeUI(theme);
+        }
+
+        function updateThemeUI(theme) {
+            var darkBtn = document.getElementById("theme-dark-btn");
+            var lightBtn = document.getElementById("theme-light-btn");
+
+            if (theme === "light") {
+                lightBtn.classList.remove("btn-outline-secondary");
+                lightBtn.classList.add("btn-info", "text-dark");
+                darkBtn.classList.remove("btn-info", "text-dark");
+                darkBtn.classList.add("btn-outline-secondary");
+            } else {
+                darkBtn.classList.remove("btn-outline-secondary");
+                darkBtn.classList.add("btn-info", "text-dark");
+                lightBtn.classList.remove("btn-info", "text-dark");
+                lightBtn.classList.add("btn-outline-secondary");
+            }
+        }
+
+        function setRefreshRate(val) {
+            localStorage.setItem("refreshRate", val);
+        }
+    </script>
+}

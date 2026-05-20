@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Dashboard MES</title>
+    <script>
+        (function () {
+            var theme = localStorage.getItem('theme') || 'dark';
+            if (theme === 'light') {
+                document.documentElement.classList.add('light-theme');
+            } else {
+                document.documentElement.classList.remove('light-theme');
+            }
+        })();
+    </script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
@@ -81,6 +91,167 @@
             font-weight: 600 !important;
         }
 
+        /* ==========================================================================
+           LIGHT THEME OVERRIDES
+           ========================================================================== */
+        .light-theme {
+            --bs-body-bg: #f3f4f6;
+            --bs-body-color: #1f2937;
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+        .light-theme body {
+            background-color: #f3f4f6 !important;
+            color: #1f2937 !important;
+        }
+        .light-theme .mes-dashboard {
+            background-color: #f3f4f6 !important;
+            background: #f3f4f6 !important;
+        }
+        .light-theme .sidebar {
+            background-color: #ffffff !important;
+            border-right: 1px solid #e5e7eb !important;
+        }
+        .light-theme .sidebar-header {
+            border-bottom: 1px solid #e5e7eb !important;
+        }
+        .light-theme .sidebar a {
+            color: #4b5563 !important;
+        }
+        .light-theme .sidebar a:hover {
+            background-color: #f3f4f6 !important;
+            color: #111827 !important;
+        }
+        .light-theme .sidebar a.active {
+            background-color: #eff6ff !important;
+            color: #2563eb !important;
+            border-left-color: #2563eb !important;
+        }
+        .light-theme .card,
+        .light-theme .glass-panel {
+            background-color: #ffffff !important;
+            background: #ffffff !important;
+            border: 1px solid #e5e7eb !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03) !important;
+        }
+        .light-theme .kpi-card {
+            background: #ffffff !important;
+            border: 1px solid #e5e7eb !important;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05) !important;
+        }
+        .light-theme .kpi-value {
+            color: #111827 !important;
+        }
+        .light-theme .kpi-label {
+            color: #4b5563 !important;
+        }
+        .light-theme .kpi-sub {
+            filter: brightness(0.85);
+        }
+        .light-theme .text-white, 
+        .light-theme h1, 
+        .light-theme h2, 
+        .light-theme h3, 
+        .light-theme h4, 
+        .light-theme h5, 
+        .light-theme h6 {
+            color: #111827 !important;
+        }
+        .light-theme .text-white-50, 
+        .light-theme .text-secondary {
+            color: #4b5563 !important;
+        }
+        .light-theme .table {
+            color: #1f2937 !important;
+        }
+        .light-theme .table-dark {
+            --bs-table-bg: transparent;
+            --bs-table-color: #1f2937;
+            --bs-table-hover-color: #111827;
+            --bs-table-hover-bg: #f9fafb;
+            --bs-table-border-color: #e5e7eb;
+        }
+        .light-theme .border-secondary {
+            border-color: #e5e7eb !important;
+        }
+        .light-theme .bg-dark {
+            background-color: #ffffff !important;
+        }
+        .light-theme input, 
+        .light-theme select, 
+        .light-theme textarea {
+            background-color: #ffffff !important;
+            color: #1f2937 !important;
+            border-color: #d1d5db !important;
+        }
+        .light-theme input::placeholder {
+            color: #9ca3af !important;
+        }
+        .light-theme .timeline-dot {
+            border-color: #ffffff !important;
+        }
+        .light-theme .form-label {
+            color: #1f2937 !important;
+        }
+        .light-theme .station-card {
+            background: #f9fafb !important;
+            border: 1px solid #e5e7eb !important;
+        }
+        .light-theme .station-card.empty {
+            opacity: 0.8 !important;
+            border-top: 4px solid #d1d5db !important;
+        }
+        .light-theme .station-card.empty .op-name {
+            color: #6b7280 !important;
+        }
+        .light-theme .station-card.empty .station-icon {
+            background: #e5e7eb !important;
+            color: #9ca3af !important;
+        }
+        .light-theme .op-name {
+            color: #111827 !important;
+        }
+        .light-theme .stat-row .label {
+            color: #6b7280 !important;
+        }
+        .light-theme .stat-row .value {
+            color: #1f2937 !important;
+        }
+        .light-theme .pulse-status {
+            color: #1f2937 !important;
+        }
+        .light-theme .legend-item {
+            color: #4b5563 !important;
+        }
+        .light-theme .legend-item span {
+            color: #111827 !important;
+        }
+        .light-theme #activeCountBadge {
+            background-color: #f3f4f6 !important;
+            border-color: #e5e7eb !important;
+            color: #1f2937 !important;
+        }
+        .light-theme .btn-close-session {
+            color: #ef4444 !important;
+        }
+        .light-theme .nav-tabs .nav-link {
+            color: #4b5563 !important;
+        }
+        .light-theme .nav-tabs .nav-link.active {
+            color: #2563eb !important;
+            border-bottom: 3px solid #2563eb !important;
+        }
+        .light-theme .nav-tabs .nav-link:hover {
+            color: #111827 !important;
+        }
+        .light-theme .btn-outline-secondary {
+            color: #4b5563 !important;
+            border-color: #d1d5db !important;
+        }
+        .light-theme .btn-outline-secondary:hover {
+            background-color: #f3f4f6 !important;
+            color: #111827 !important;
+        }
+
         @@media print {
             .sidebar, .print-hide { display: none !important; }
             .main-content { margin-left: 0 !important; padding: 0 !important; }
@@ -113,9 +284,6 @@
                 <a href="/Stations" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Stations" ? "active" : "")">
                     <i class="bi bi-cpu-fill me-3"></i> Gestione Postazioni
                 </a>
-                <a href="/UpdateLogs" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "UpdateLogs" ? "active" : "")">
-                    <i class="bi bi-journal-text me-3"></i> Registro Aggiornamenti
-                </a>
                 <a href="/Reports" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Reports" ? "active" : "")">
                     <i class="bi bi-file-earmark-text me-3"></i> Report Sessioni
                 </a>
@@ -125,6 +293,9 @@
             </nav>
             
             <div style="margin-top: auto; padding-bottom: 20px;">
+                <a href="/Settings" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Settings" ? "active" : "") mb-2">
+                    <i class="bi bi-gear-fill me-3"></i> Impostazioni
+                </a>
                 <a href="/Account/Logout" class="text-danger">
                     <i class="bi bi-box-arrow-right me-3"></i> Disconnetti
                 </a>
