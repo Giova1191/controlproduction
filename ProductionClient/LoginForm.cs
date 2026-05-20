@@ -56,6 +56,7 @@ namespace ProductionClient
 
         private void LoginForm_Load(object sender, EventArgs e)
         {
+            this.TopMost = true; // Forza il login ad essere sempre in primo piano
             CenterPanel();
             _hookID = SetHook(_proc);
             txtUsername.Select();
@@ -99,7 +100,7 @@ namespace ProductionClient
                     
                     if (remoteTime > localTime.AddSeconds(5))
                     {
-                        lblVersionStatus.Text = "⚠️ Nuovo aggiornamento disponibile!";
+                        lblVersionStatus.Text = $"Versione locale: {DbConfig.AppVersion}\n⚠️ Nuovo aggiornamento disponibile!";
                         lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
                     }
                     else
@@ -120,7 +121,7 @@ namespace ProductionClient
                         
                         if (remoteVal > localVal)
                         {
-                            lblVersionStatus.Text = $"⚠️ Aggiornamento {remoteVersionStr} disponibile!";
+                            lblVersionStatus.Text = $"Versione locale: {DbConfig.AppVersion}\n⚠️ Disponibile aggiornamento {remoteVersionStr}";
                             lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
                         }
                         else
@@ -137,7 +138,7 @@ namespace ProductionClient
                         
                         if (remoteTime > localTime.AddSeconds(5))
                         {
-                            lblVersionStatus.Text = "⚠️ Nuovo aggiornamento disponibile!";
+                            lblVersionStatus.Text = $"Versione locale: {DbConfig.AppVersion}\n⚠️ Nuovo aggiornamento disponibile!";
                             lblVersionStatus.ForeColor = Color.FromArgb(255, 193, 7);
                         }
                         else
@@ -405,18 +406,42 @@ del ""%~f0""
             if (loginHeartbeatTimer != null) loginHeartbeatTimer.Stop();
             canClose = true;
             this.Hide();
-            if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
+            if (_hookID != IntPtr.Zero)
+            {
+                try { UnhookWindowsHookEx(_hookID); } catch { }
+                _hookID = IntPtr.Zero;
+            }
 
-            MainForm mainForm = new MainForm(id, name, role);
+            MainForm mainForm = new MainForm(id, name, role, this.stationName);
             mainForm.FormClosed += (s, args) =>
             {
-                _hookID = SetHook(_proc);
+                try
+                {
+                    _hookID = SetHook(_proc);
+                }
+                catch { }
+                
                 txtUsername.Text = "";
                 txtPassword.Text = "";
                 canClose = false;
-                this.Show();
-                txtUsername.Focus();
-                if (loginHeartbeatTimer != null) loginHeartbeatTimer.Start();
+                
+                try
+                {
+                    this.WindowState = FormWindowState.Minimized; // Sminimizzo prima per forzare Windows a ridisegnare la finestra
+                    this.Show();
+                    this.WindowState = FormWindowState.Maximized; // Massimizzo a schermo intero
+                    this.TopMost = true;                          // Forza in primissimo piano assoluto
+                    this.Activate();
+                    this.Focus();
+                    this.BringToFront();
+                    txtUsername.Focus();
+                }
+                catch { }
+
+                if (loginHeartbeatTimer != null)
+                {
+                    try { loginHeartbeatTimer.Start(); } catch { }
+                }
             };
             mainForm.Show();
         }

@@ -43,6 +43,8 @@ namespace DashboardAdmin.Controllers
                 }
             }
             catch { }
+
+            ViewData["LatestVersion"] = GetLatestClientVersion();
             return View(stations);
         }
 
@@ -194,6 +196,34 @@ namespace DashboardAdmin.Controllers
                 return Json(new { success = true });
             }
             catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+        }
+
+        private string GetLatestClientVersion()
+        {
+            try
+            {
+                string path = @"C:\MES_Update\ProductionClient.exe";
+                if (System.IO.File.Exists(path))
+                {
+                    var info = System.Diagnostics.FileVersionInfo.GetVersionInfo(path);
+                    string prodVer = info.ProductVersion;
+                    if (!string.IsNullOrEmpty(prodVer))
+                    {
+                        if (prodVer.Contains("+"))
+                        {
+                            prodVer = prodVer.Split('+')[0];
+                        }
+                        prodVer = prodVer.Trim();
+                        if (!prodVer.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+                        {
+                            prodVer = "v" + prodVer;
+                        }
+                        return prodVer;
+                    }
+                }
+            }
+            catch { }
+            return "v2.0.0";
         }
     }
 

@@ -1,6 +1,7 @@
 @model IEnumerable<DashboardAdmin.Controllers.StationModel>
 @{
     ViewData["Title"] = "Gestione Postazioni";
+    var latestVersion = ViewData["LatestVersion"] as string ?? "v2.0.0";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -36,7 +37,27 @@
                             <td class="text-info small fw-bold">@s.PcName</td>
                             <td class="text-white-50"><i class="bi bi-clock-history me-2"></i>@s.AutoLogoutMinutes min</td>
                             <td class="text-white-50">@(s.LastActivity?.ToString("dd/MM/yyyy HH:mm") ?? "Mai collegata")</td>
-                            <td><span class="badge bg-dark border border-info text-info"><i class="bi bi-tag-fill me-1"></i>@s.Version</span></td>
+                            <td>
+                                @if (s.Version == "---" || string.IsNullOrEmpty(s.Version))
+                                {
+                                    <span class="badge bg-dark border border-secondary text-muted"><i class="bi bi-tag-fill me-1"></i>---</span>
+                                }
+                                else if (s.Version.Trim().ToLower() != latestVersion.Trim().ToLower())
+                                {
+                                    <div>
+                                        <span class="badge bg-dark border border-info text-info"><i class="bi bi-tag-fill me-1"></i>@s.Version</span>
+                                    </div>
+                                    <div class="mt-1 small text-warning animate-pulse d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 500;">
+                                        <i class="bi bi-exclamation-triangle-fill me-1"></i> Disponibile @latestVersion
+                                    </div>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-success-soft text-success border border-success border-opacity-20 d-inline-flex align-items-center">
+                                        <i class="bi bi-check-circle-fill me-1"></i> @s.Version
+                                    </span>
+                                }
+                            </td>
                             <td>
                                 @if (s.IsActive)
                                 {
@@ -73,6 +94,15 @@
     .bg-success-soft { background: rgba(16, 185, 129, 0.1); }
     .bg-danger-soft { background: rgba(239, 68, 68, 0.1); }
     .table-dark { --bs-table-bg: transparent; }
+    
+    @@keyframes pulse {
+        0% { opacity: 0.7; }
+        50% { opacity: 1; }
+        100% { opacity: 0.7; }
+    }
+    .animate-pulse {
+        animation: pulse 1.5s infinite ease-in-out;
+    }
 </style>
 
 @section Scripts {

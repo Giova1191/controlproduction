@@ -45,19 +45,42 @@ namespace ProductionClient
         [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, SetLastError = true)]
         private static extern IntPtr GetModuleHandle(string lpModuleName);
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        private struct LASTINPUTINFO
+        {
+            public uint cbSize;
+            public uint dwTime;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+        private static uint GetIdleTime()
+        {
+            LASTINPUTINFO lastInputInfo = new LASTINPUTINFO();
+            lastInputInfo.cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf(lastInputInfo);
+            lastInputInfo.dwTime = 0;
+            uint envTicks = (uint)Environment.TickCount;
+            if (GetLastInputInfo(ref lastInputInfo))
+            {
+                return envTicks - lastInputInfo.dwTime;
+            }
+            return 0;
+        }
+
         private static LowLevelKeyboardProc _proc = HookCallback;
         private static IntPtr _hookID = IntPtr.Zero;
         private const int WH_KEYBOARD_LL = 13;
         private const int WM_KEYDOWN = 0x0100;
         private const int WM_SYSKEYDOWN = 0x0104;
 
-        public MainForm(int opId, string opName, string opRole)
+        public MainForm(int opId, string opName, string opRole, string statName)
         {
             InitializeComponent();
             this.operatorId = opId;
             this.operatorName = opName;
             lblOperatorName.Text = opName.ToUpper();
-            lblStation.Text = DbConfig.StationName;
+            lblStation.Text = statName;
 
             Application.AddMessageFilter(this);
             
@@ -147,7 +170,7 @@ namespace ProductionClient
                     }
 
                         // Cerca se questo PC ha un nome "logico" assegnato (es. Taglio Laser 1)
-                        string findStationQuery = "SELECT Id, Name FROM Stations WHERE PcName = @pc AND IsActive = 1";
+                        string findStationQuery = "SELECT Id, Name, AutoLogoutMinutes FROM Stations WHERE PcName = @pc AND IsActive = 1";
                         using (SqlCommand fCmd = new SqlCommand(findStationQuery, conn))
                         {
                             fCmd.Parameters.AddWithValue("@pc", pcName);
@@ -157,6 +180,11 @@ namespace ProductionClient
                                 {
                                     stationId = reader.GetInt32(0);
                                     stationName = reader.GetString(1);
+                                    int minutes = reader.IsDBNull(2) ? 5 : reader.GetInt32(2);
+                                    if (minutes > 0)
+                                    {
+                                        idleTimeoutSeconds = minutes * 60;
+                                    }
                                 }
                             }
                         }
@@ -216,19 +244,33 @@ namespace ProductionClient
                         }
                     }
 
-                    // 2. Controlla se c'è un aggiornamento software in sospeso per questa postazione
+                    // 2. Controlla aggiornamento in sospeso e timeout automatico per questa postazione
                     if (stationId > 0)
                     {
-                        string upQuery = "SELECT UpdatePending FROM Stations WHERE Id = @sid";
-                        using (SqlCommand upCmd = new SqlCommand(upQuery, conn))
+                        string infoQuery = "SELECT UpdatePending, AutoLogoutMinutes FROM Stations WHERE Id = @sid";
+                        using (SqlCommand infoCmd = new SqlCommand(infoQuery, conn))
                         {
-                            upCmd.Parameters.AddWithValue("@sid", stationId);
-                            var upPending = upCmd.ExecuteScalar();
-                            if (upPending != null && upPending != DBNull.Value && Convert.ToBoolean(upPending))
+                            infoCmd.Parameters.AddWithValue("@sid", stationId);
+                            using (SqlDataReader sReader = infoCmd.ExecuteReader())
                             {
-                                checkCommandTimer.Stop();
-                                ExecuteAutoUpdate();
-                                return;
+                                if (sReader.Read())
+                                {
+                                    bool upPending = sReader.IsDBNull(0) ? false : Convert.ToBoolean(sReader.GetValue(0));
+                                    int minutes = sReader.IsDBNull(1) ? 5 : sReader.GetInt32(1);
+                                    
+                                    if (minutes > 0)
+                                    {
+                                        idleTimeoutSeconds = minutes * 60;
+                                    }
+
+                                    if (upPending)
+                                    {
+                                        sReader.Close(); // Chiudi il reader prima di procedere all'aggiornamento
+                                        checkCommandTimer.Stop();
+                                        ExecuteAutoUpdate();
+                                        return;
+                                    }
+                                }
                             }
                         }
                         
@@ -396,15 +438,22 @@ del ""%~f0""
 
         public bool PreFilterMessage(ref Message m)
         {
-            if (m.Msg == 0x0200 || m.Msg == 0x0100) currentIdleTime = 0;
             return false;
         }
 
         private void IdleTimer_Tick(object? sender, EventArgs e)
         {
             if (isLoggingOut) return;
-            currentIdleTime++;
-            if (currentIdleTime >= idleTimeoutSeconds) DoLogout();
+
+            // Il logout automatico deve avvenire sempre in caso di inattività totale del PC (stile screensaver), anche se la lavorazione è attiva.
+
+            uint idleMs = GetIdleTime();
+            int idleSec = (int)(idleMs / 1000);
+
+            if (idleSec >= idleTimeoutSeconds)
+            {
+                DoLogout();
+            }
         }
 
         private void btnLogout_Click(object sender, EventArgs e) => DoLogout();
@@ -413,7 +462,6 @@ del ""%~f0""
         {
             productionStopwatch.Start();
             runtimeTimer.Start();
-            idleTimer.Stop();
             UpdateSessionStatus("In Lavorazione");
             EnterMiniMode();
         }
@@ -573,7 +621,10 @@ del ""%~f0""
 
         private void MainForm_Resize(object? sender, EventArgs e)
         {
-            if (this.WindowState == FormWindowState.Normal && !isMiniMode && _hookID == IntPtr.Zero) _hookID = SetHook(_proc);
+            if (this.WindowState == FormWindowState.Normal && !isMiniMode && _hookID == IntPtr.Zero)
+            {
+                try { _hookID = SetHook(_proc); } catch { }
+            }
         }
 
         private void MainForm_FormClosing(object sender, FormClosingEventArgs e)
@@ -590,7 +641,11 @@ del ""%~f0""
                 CloseSession("Chiusura Applicazione");
             }
 
-            if (_hookID != IntPtr.Zero) UnhookWindowsHookEx(_hookID);
+            if (_hookID != IntPtr.Zero)
+            {
+                try { UnhookWindowsHookEx(_hookID); } catch { }
+                _hookID = IntPtr.Zero;
+            }
         }
 
         private void ShutterTimer_Tick(object? sender, EventArgs e) { }
