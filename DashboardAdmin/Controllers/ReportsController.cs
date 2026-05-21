@@ -16,6 +16,8 @@ namespace DashboardAdmin.Controllers
         public string FormattedInterval => PauseEnd.HasValue 
             ? $"{PauseStart:HH:mm} - {PauseEnd.Value:HH:mm} ({(int)(PauseEnd.Value - PauseStart).TotalMinutes}m)"
             : $"{PauseStart:HH:mm} - in corso";
+            
+        public string Reason { get; set; }
     }
 
     public class SessionReportViewModel
@@ -57,7 +59,7 @@ namespace DashboardAdmin.Controllers
 
                 // Carica tutte le pause in una mappa in memoria
                 Dictionary<int, List<PauseIntervalModel>> pausesMap = new Dictionary<int, List<PauseIntervalModel>>();
-                string queryPauses = "SELECT SessionId, PauseStart, PauseEnd FROM SessionPauses ORDER BY PauseStart ASC";
+                string queryPauses = "SELECT SessionId, PauseStart, PauseEnd, Reason FROM SessionPauses ORDER BY PauseStart ASC";
                 using (SqlCommand cmd = new SqlCommand(queryPauses, conn))
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
@@ -66,6 +68,7 @@ namespace DashboardAdmin.Controllers
                         int sid = reader.GetInt32(0);
                         DateTime pStart = reader.GetDateTime(1);
                         DateTime? pEnd = reader.IsDBNull(2) ? (DateTime?)null : reader.GetDateTime(2);
+                        string pReason = reader.FieldCount > 3 && !reader.IsDBNull(3) ? reader.GetString(3) : "";
 
                         if (!pausesMap.ContainsKey(sid))
                         {
@@ -74,7 +77,8 @@ namespace DashboardAdmin.Controllers
                         pausesMap[sid].Add(new PauseIntervalModel
                         {
                             PauseStart = pStart,
-                            PauseEnd = pEnd
+                            PauseEnd = pEnd,
+                            Reason = pReason
                         });
                     }
                 }
@@ -154,7 +158,8 @@ namespace DashboardAdmin.Controllers
                             Id INT IDENTITY(1,1) PRIMARY KEY,
                             SessionId INT NOT NULL,
                             PauseStart DATETIME NOT NULL,
-                            PauseEnd DATETIME NULL
+                            PauseEnd DATETIME NULL,
+                            Reason NVARCHAR(100) NULL
                         );";
                     using (SqlCommand cmd = new SqlCommand(createQuery, conn))
                     {
@@ -171,6 +176,24 @@ namespace DashboardAdmin.Controllers
                     using (SqlCommand cmd = new SqlCommand(seedQuery, conn))
                     {
                         cmd.ExecuteNonQuery();
+                    }
+                }
+                else
+                {
+                    // Controlla se la colonna Reason esiste già
+                    string checkColQuery = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'SessionPauses' AND COLUMN_NAME = 'Reason'";
+                    int colCount = 0;
+                    using (SqlCommand cmd = new SqlCommand(checkColQuery, conn))
+                    {
+                        colCount = (int)cmd.ExecuteScalar();
+                    }
+                    if (colCount == 0)
+                    {
+                        string alterQuery = "ALTER TABLE SessionPauses ADD Reason NVARCHAR(100) NULL;";
+                        using (SqlCommand cmd = new SqlCommand(alterQuery, conn))
+                        {
+                            cmd.ExecuteNonQuery();
+                        }
                     }
                 }
             }

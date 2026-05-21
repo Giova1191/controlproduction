@@ -368,7 +368,7 @@ del ""%~f0""
             catch { }
         }
 
-        private void UpdateSessionStatus(string status)
+        private void UpdateSessionStatus(string status, string reason = null)
         {
             if (currentSessionId == 0) return;
             try
@@ -387,11 +387,12 @@ del ""%~f0""
                     // Gestione degli intervalli di pausa in tempo reale nel database
                     if (status == "In Pausa")
                     {
-                        string insertPause = "INSERT INTO SessionPauses (SessionId, PauseStart) VALUES (@sid, @now)";
+                        string insertPause = "INSERT INTO SessionPauses (SessionId, PauseStart, Reason) VALUES (@sid, @now, @reason)";
                         using (SqlCommand cmd = new SqlCommand(insertPause, conn))
                         {
                             cmd.Parameters.AddWithValue("@sid", currentSessionId);
                             cmd.Parameters.AddWithValue("@now", DateTime.Now);
+                            cmd.Parameters.AddWithValue("@reason", (object)reason ?? DBNull.Value);
                             cmd.ExecuteNonQuery();
                         }
                     }
@@ -502,10 +503,7 @@ del ""%~f0""
         {
             if (productionStopwatch.IsRunning)
             {
-                productionStopwatch.Stop();
-                UpdateSessionStatus("In Pausa");
-                btnPause.Text = "RIPRENDI";
-                btnPause.BackColor = Color.FromArgb(46, 204, 113); 
+                ShowPauseMenu();
             }
             else
             {
@@ -514,6 +512,102 @@ del ""%~f0""
                 btnPause.Text = "PAUSA";
                 btnPause.BackColor = Color.FromArgb(243, 156, 18); 
             }
+        }
+
+        private void ShowPauseMenu()
+        {
+            Form pauseForm = new Form();
+            pauseForm.StartPosition = FormStartPosition.CenterScreen;
+            pauseForm.FormBorderStyle = FormBorderStyle.None;
+            pauseForm.BackColor = Color.FromArgb(30, 30, 30);
+            pauseForm.Size = new Size(550, 680);
+            pauseForm.TopMost = true;
+
+            Label lblTitle = new Label();
+            lblTitle.Text = "SELEZIONA MOTIVAZIONE PAUSA";
+            lblTitle.Font = new Font("Segoe UI Semibold", 16, FontStyle.Bold);
+            lblTitle.ForeColor = Color.White;
+            lblTitle.TextAlign = ContentAlignment.MiddleCenter;
+            lblTitle.Dock = DockStyle.Top;
+            lblTitle.Height = 80;
+            pauseForm.Controls.Add(lblTitle);
+
+            FlowLayoutPanel flp = new FlowLayoutPanel();
+            flp.Dock = DockStyle.Fill;
+            flp.Padding = new Padding(25, 0, 25, 20);
+            flp.AutoScroll = true;
+            flp.BackColor = Color.FromArgb(30, 30, 30);
+            pauseForm.Controls.Add(flp);
+
+            string[] reasons = new string[] {
+                "CAMBIO DIMA",
+                "RIFORNIMENTO ALLUMINIO",
+                "RIFORNIMENTO ACCESSORI",
+                "BLOCCO MACCHINARIO",
+                "CAMBIO ROTOLO RETE",
+                "CAMBIO ROTOLO FETTUCCIA",
+                "MANUTENZIONE MACCHINARIO",
+                "RIFORNIMENTO MATERIALE IMBALLAGGIO"
+            };
+
+            foreach(string r in reasons)
+            {
+                Button btnR = new Button();
+                btnR.Text = r;
+                btnR.Size = new Size(500, 55);
+                btnR.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+                btnR.FlatStyle = FlatStyle.Flat;
+                btnR.FlatAppearance.BorderSize = 0;
+                btnR.BackColor = Color.FromArgb(50, 50, 50);
+                btnR.ForeColor = Color.FromArgb(241, 196, 15); // Accent color for text
+                btnR.Margin = new Padding(0, 0, 0, 10);
+                btnR.Cursor = Cursors.Hand;
+
+                // Effetto Hover
+                btnR.MouseEnter += (s, ev) => { btnR.BackColor = Color.FromArgb(70, 70, 70); };
+                btnR.MouseLeave += (s, ev) => { btnR.BackColor = Color.FromArgb(50, 50, 50); };
+
+                btnR.Click += (s, ev) => {
+                    pauseForm.Close();
+                    productionStopwatch.Stop();
+                    UpdateSessionStatus("In Pausa", r);
+                    btnPause.Text = "RIPRENDI\n(" + r + ")";
+                    btnPause.BackColor = Color.FromArgb(46, 204, 113); 
+                };
+                flp.Controls.Add(btnR);
+            }
+
+            Button btnCancel = new Button();
+            btnCancel.Text = "ANNULLA E TORNA A LAVORO";
+            btnCancel.Dock = DockStyle.Bottom;
+            btnCancel.Height = 70;
+            btnCancel.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
+            btnCancel.FlatStyle = FlatStyle.Flat;
+            btnCancel.FlatAppearance.BorderSize = 0;
+            btnCancel.BackColor = Color.FromArgb(231, 76, 60);
+            btnCancel.ForeColor = Color.White;
+            btnCancel.Cursor = Cursors.Hand;
+            
+            btnCancel.MouseEnter += (s, ev) => { btnCancel.BackColor = Color.FromArgb(192, 57, 43); };
+            btnCancel.MouseLeave += (s, ev) => { btnCancel.BackColor = Color.FromArgb(231, 76, 60); };
+
+            btnCancel.Click += (s, ev) => { pauseForm.Close(); };
+            pauseForm.Controls.Add(btnCancel);
+
+            // Per un tocco di eleganza, un bordino
+            Panel borderPanel = new Panel();
+            borderPanel.Dock = DockStyle.Fill;
+            borderPanel.Padding = new Padding(2);
+            borderPanel.BackColor = Color.FromArgb(241, 196, 15);
+            
+            pauseForm.Controls.Add(borderPanel);
+            
+            // Move components inside borderPanel
+            borderPanel.Controls.Add(flp);
+            borderPanel.Controls.Add(lblTitle);
+            borderPanel.Controls.Add(btnCancel);
+
+            pauseForm.ShowDialog();
         }
 
         private void btnStop_Click(object? sender, EventArgs e)

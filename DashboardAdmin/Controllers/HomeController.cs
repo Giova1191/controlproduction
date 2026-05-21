@@ -41,7 +41,8 @@ namespace DashboardAdmin.Controllers
 
                     // 2. Carica le sessioni di OGGI con JOIN su Operatori
                     string queryToday = @"
-                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName 
+                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName, 
+                               (SELECT TOP 1 Reason FROM SessionPauses sp WHERE sp.SessionId = s.Id AND sp.PauseEnd IS NULL ORDER BY sp.PauseStart DESC) as ActiveReason
                         FROM Sessions s
                         JOIN Operators o ON s.OperatorId = o.Id
                         WHERE CAST(s.LoginTime AS DATE) = CAST(GETDATE() AS DATE)";
@@ -63,6 +64,7 @@ namespace DashboardAdmin.Controllers
                                 Status = reader.GetString(4),
                                 IsFinished = logoutDate.HasValue,
                                 PcName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                ActiveReason = reader.FieldCount > 7 && !reader.IsDBNull(7) ? reader.GetString(7) : "",
                                 LoginTimeDate = loginDate,
                                 LogoutTimeDate = logoutDate
                             };
@@ -180,7 +182,8 @@ namespace DashboardAdmin.Controllers
 
                     // 2. Carica le sessioni di OGGI con JOIN su Operatori
                     string queryToday = @"
-                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName 
+                        SELECT s.Id, o.Name, s.Station, s.LoginTime, s.Status, s.LogoutTime, s.PcName,
+                               (SELECT TOP 1 Reason FROM SessionPauses sp WHERE sp.SessionId = s.Id AND sp.PauseEnd IS NULL ORDER BY sp.PauseStart DESC) as ActiveReason 
                         FROM Sessions s
                         JOIN Operators o ON s.OperatorId = o.Id
                         WHERE CAST(s.LoginTime AS DATE) = CAST(GETDATE() AS DATE)";
@@ -202,6 +205,7 @@ namespace DashboardAdmin.Controllers
                                 Status = reader.GetString(4),
                                 IsFinished = logoutDate.HasValue,
                                 PcName = reader.IsDBNull(6) ? "" : reader.GetString(6),
+                                ActiveReason = reader.FieldCount > 7 && !reader.IsDBNull(7) ? reader.GetString(7) : "",
                                 LoginTimeDate = loginDate,
                                 LogoutTimeDate = logoutDate
                             };
@@ -232,6 +236,7 @@ namespace DashboardAdmin.Controllers
                         station = st.ActiveSession.Station,
                         loginTime = st.ActiveSession.LoginTime,
                         status = st.ActiveSession.Status,
+                        activeReason = st.ActiveSession.ActiveReason,
                         pcName = st.ActiveSession.PcName
                     } : null
                 }).ToList(),
@@ -271,6 +276,7 @@ namespace DashboardAdmin.Controllers
         public string Status { get; set; }
         public bool IsFinished { get; set; }
         public string PcName { get; set; }
+        public string ActiveReason { get; set; }
         public DateTime LoginTimeDate { get; set; }
         public DateTime? LogoutTimeDate { get; set; }
     }

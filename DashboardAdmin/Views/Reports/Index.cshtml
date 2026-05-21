@@ -126,7 +126,7 @@
                                         @foreach (var p in session.Pauses)
                                         {
                                             <span class="badge bg-warning-soft text-warning border border-warning border-opacity-20 me-1 mb-1 d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 600; padding: 4px 8px;">
-                                                <i class="bi bi-pause-fill me-1"></i>@p.FormattedInterval
+                                                <i class="bi bi-pause-fill me-1"></i>@p.FormattedInterval@(!string.IsNullOrEmpty(p.Reason) ? " - " + p.Reason : "")
                                             </span>
                                         }
                                     }

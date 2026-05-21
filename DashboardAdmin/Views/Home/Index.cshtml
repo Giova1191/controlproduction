@@ -125,7 +125,7 @@
                                             <span class="value">@s.LoginTime</span>
                                         </div>
                                         <div class="pulse-status mt-3">
-                                            <span class="pulse-dot"></span> @s.Status.ToUpper()
+                                            <span class="pulse-dot"></span> @s.Status.ToUpper() @(!string.IsNullOrEmpty(s.ActiveReason) ? "- " + s.ActiveReason.ToUpper() : "")
                                         </div>
                                     </div>
                                 </div>
@@ -207,6 +207,8 @@
     .pulse-status { font-size: 0.65rem; font-weight: 900; color: #fff; display: flex; align-items: center; gap: 6px; }
     .pulse-dot { width: 6px; height: 6px; border-radius: 50%; background: #fff; }
     .active-prod .pulse-dot { background: var(--emerald); box-shadow: 0 0 10px var(--emerald); animation: pulse 1s infinite; }
+    .active-pause .pulse-status { color: var(--amber); }
+    .active-pause .pulse-dot { background: var(--amber); box-shadow: 0 0 10px var(--amber); animation: pulse 1.5s infinite; }
 
     @@keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
 
@@ -357,7 +359,8 @@
                         gridHtml += '      <span class="value">' + s.loginTime + '</span>';
                         gridHtml += '    </div>';
                         gridHtml += '    <div class="pulse-status mt-3">';
-                        gridHtml += '      <span class="pulse-dot"></span> ' + s.status.toUpperCase();
+                        let reasonText = s.activeReason ? " - " + s.activeReason.toUpperCase() : "";
+                        gridHtml += '      <span class="pulse-dot"></span> ' + s.status.toUpperCase() + reasonText;
                         gridHtml += '    </div>';
                         gridHtml += '  </div>';
                         gridHtml += '</div>';

@@ -6,3 +6,7 @@
 *.userosscache
 *.sln.docstates
 Distribuzione_Client/
+
+ProductionClient/DbConfig.cs
+DashboardAdmin/appsettings.json
+DashboardAdmin/appsettings.Development.json
