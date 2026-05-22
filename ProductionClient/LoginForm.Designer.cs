@@ -123,7 +123,7 @@ namespace ProductionClient
             this.lblTitle.Font = new System.Drawing.Font("Segoe UI", 26F, System.Drawing.FontStyle.Bold);
             this.lblTitle.ForeColor = System.Drawing.Color.FromArgb(0, 122, 204);
             this.lblTitle.Location = new System.Drawing.Point(50, 40);
-            this.lblTitle.Text = "ACCESSO MES";
+            this.lblTitle.Text = "ACCESSO PC";
 
             // lblUsername
             this.lblUsername.AutoSize = true;
