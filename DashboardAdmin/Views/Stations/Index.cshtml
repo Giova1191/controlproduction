@@ -8,7 +8,7 @@
     <h1 class="h3 text-white fw-bold"><i class="bi bi-cpu-fill me-2 text-info"></i>Gestione Postazioni</h1>
     <div>
         <button onclick="forceUpdateAll()" class="btn btn-warning me-2 fw-semibold text-dark"><i class="bi bi-cloud-arrow-down-fill me-2"></i>Aggiorna Tutto</button>
-        <a href="/Stations/Create" class="btn btn-primary fw-semibold"><i class="bi bi-plus-lg me-2"></i>Nuova Postazione</a>
+        <a href="~/Stations/Create" class="btn btn-primary fw-semibold"><i class="bi bi-plus-lg me-2"></i>Nuova Postazione</a>
     </div>
 </div>
 
@@ -70,7 +70,7 @@
                             </td>
                             <td class="text-end pe-4">
                                 <button onclick="forceUpdate(@s.Id)" class="btn btn-sm btn-outline-warning me-1" title="Invia Aggiornamento"><i class="bi bi-arrow-clockwise"></i></button>
-                                <a href="/Stations/Edit/@s.Id" class="btn btn-sm btn-outline-info me-1" title="Modifica"><i class="bi bi-pencil"></i></a>
+                                <a href="~/Stations/Edit/@s.Id" class="btn btn-sm btn-outline-info me-1" title="Modifica"><i class="bi bi-pencil"></i></a>
                                 <button onclick="confirmDelete(@s.Id)" class="btn btn-sm btn-outline-danger" title="Elimina"><i class="bi bi-trash"></i></button>
                             </td>
                         </tr>

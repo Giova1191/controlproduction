@@ -295,7 +295,7 @@ namespace ProductionClient
                 string currentExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
                 
                 // Percorso di rete del server per prelevare il nuovo file .exe
-                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string networkUpdatePath = @"\\SERVER_NAME\Operationpc_Share\ProductionClient.exe";
                 string localUpdatePath = @"C:\MES_Update\ProductionClient.exe"; // Utile come alternativa di backup o per test veloci
                 
                 string updateSource = "";

@@ -68,7 +68,7 @@ namespace ProductionClient
         {
             try
             {
-                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string networkUpdatePath = @"\\SERVER_NAME\Operationpc_Share\ProductionClient.exe";
                 string localUpdatePath = @"C:\MES_Update\ProductionClient.exe";
                 
                 string updateSource = "";
@@ -236,7 +236,7 @@ namespace ProductionClient
             try
             {
                 string currentExe = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
-                string networkUpdatePath = @"\\LUIGISCUPOLA-VE\MES_Share\ProductionClient.exe";
+                string networkUpdatePath = @"\\SERVER_NAME\Operationpc_Share\ProductionClient.exe";
                 string localUpdatePath = @"C:\MES_Update\ProductionClient.exe";
                 
                 string updateSource = "";

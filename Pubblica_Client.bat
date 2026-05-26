@@ -51,7 +51,7 @@ if %ERRORLEVEL% neq 0 (
 echo.
 echo [3/3] Distribuzione completata con successo!
 echo I file aggiornati si trovano in:
-echo   - C:\MES_Update\ProductionClient.exe
+echo   - MySystem_Engine\App_Operatori\ProductionClient.exe
 echo   - Distribuzione_Client\ProductionClient.exe
 echo.
 echo L'applicazione e stata compilata con la versione %NEW_VERSION%.

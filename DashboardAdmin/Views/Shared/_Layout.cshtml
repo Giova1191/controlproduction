@@ -274,29 +274,29 @@
             </div>
             
             <nav class="mt-3">
-                <a href="/" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Home" ? "active" : "")">
+                <a href="~/" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Home" ? "active" : "")">
                     <i class="bi bi-speedometer2 me-3"></i> Dashboard Realtime
                 </a>
                 
-                <a href="/Operators" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Operators" ? "active" : "")">
+                <a href="~/Operators" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Operators" ? "active" : "")">
                     <i class="bi bi-people me-3"></i> Gestione Operatori
                 </a>
-                <a href="/Stations" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Stations" ? "active" : "")">
+                <a href="~/Stations" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Stations" ? "active" : "")">
                     <i class="bi bi-cpu-fill me-3"></i> Gestione Postazioni
                 </a>
-                <a href="/Reports" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Reports" ? "active" : "")">
+                <a href="~/Reports" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Reports" ? "active" : "")">
                     <i class="bi bi-file-earmark-text me-3"></i> Report Sessioni
                 </a>
-                <a href="/ProductCost" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "ProductCost" ? "active" : "")">
+                <a href="~/ProductCost" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "ProductCost" ? "active" : "")">
                     <i class="bi bi-calculator me-3"></i> Calcolo Costi
                 </a>
             </nav>
             
             <div style="margin-top: auto; padding-bottom: 20px;">
-                <a href="/Settings" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Settings" ? "active" : "") mb-2">
+                <a href="~/Settings" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Settings" ? "active" : "") mb-2">
                     <i class="bi bi-gear-fill me-3"></i> Impostazioni
                 </a>
-                <a href="/Account/Logout" class="text-danger">
+                <a href="~/Account/Logout" class="text-danger">
                     <i class="bi bi-box-arrow-right me-3"></i> Disconnetti
                 </a>
             </div>

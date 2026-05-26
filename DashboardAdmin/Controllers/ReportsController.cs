@@ -37,7 +37,7 @@ namespace DashboardAdmin.Controllers
 
     public class ReportsController : Controller
     {
-        private string connectionString = "Server=LUIGISCUPOLA-VE;Database=operations;User Id=g.diluca;Password=Giovanni_25;TrustServerCertificate=True;";
+        private string connectionString = "Server=SERVER_IP;Database=operations;User Id=DB_USER;Password=DB_PASSWORD;TrustServerCertificate=True;";
 
         public IActionResult Index(DateTime? fromDate, DateTime? toDate, string operatorName, string station)
         {
