@@ -1,0 +1,758 @@
+@model DashboardAdmin.Controllers.ShippingIndexViewModel
+@{
+    Layout = null; // Clean layout for printing
+    bool includePickups = ViewBag.IncludePickups ?? true;
+    bool includeAccessories = ViewBag.IncludeAccessories ?? false;
+    string statusText = ViewBag.Status == "pending" ? "Da completare" : ViewBag.Status == "completed" ? "Completati" : "Tutti";
+    string dateText = Model.SelectedDate.ToString("dd/MM/yyyy");
+    string zoneText = string.IsNullOrEmpty(Model.SelectedTour) || Model.SelectedTour == "ALL" ? "Tutte le Zone" : Model.SelectedTour;
+
+    int totalStops = Model.Customers.Count;
+    int totalOrders = Model.Customers.Select(c => c.OrderCode).Distinct().Count();
+    int totalColli = Model.Customers.Sum(c => c.Items.Count);
+    int totalPezzi = Model.Customers.Sum(c => c.Items.Sum(i => Math.Max(1, i.Pieces)));
+    int totalPickups = Model.Pickups.Count;
+    int totalAccessories = Model.Customers.Sum(c => c.Accessories.Count(a => a.IsIncluded));
+}
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Distinta Autista - @zoneText - @dateText</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            font-size: 11.5px; 
+            color: #111; 
+            background: #fff;
+            margin: 0; 
+            padding: 15px 20px; 
+            line-height: 1.35;
+        }
+
+        /* Top Header */
+        .doc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2.5px solid #222;
+            padding-bottom: 8px;
+            margin-bottom: 12px;
+        }
+        .doc-title h1 {
+            font-size: 20px;
+            font-weight: 800;
+            margin: 0 0 2px 0;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #0d47a1;
+        }
+        .doc-title .subtitle {
+            font-size: 13px;
+            font-weight: 600;
+            color: #333;
+        }
+        .doc-meta {
+            text-align: right;
+            font-size: 11px;
+            color: #444;
+        }
+        .doc-meta strong {
+            color: #000;
+        }
+
+        /* KPI Summary Bar */
+        .kpi-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+            gap: 8px;
+            background: #f1f5f9;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 16px;
+        }
+        .kpi-item {
+            text-align: center;
+        }
+        .kpi-label {
+            font-size: 9.5px;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: #64748b;
+            letter-spacing: 0.3px;
+        }
+        .kpi-value {
+            font-size: 16px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        /* Section Titles */
+        .section-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #1e293b;
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 700;
+            text-transform: uppercase;
+            margin-top: 15px;
+            margin-bottom: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        /* Customer Delivery Block */
+        .stop-card {
+            border: 1.5px solid #94a3b8;
+            border-radius: 6px;
+            margin-bottom: 14px;
+            background: #fff;
+            page-break-inside: avoid;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+        .stop-header {
+            background: #e2e8f0;
+            border-bottom: 1.5px solid #94a3b8;
+            padding: 6px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .stop-badge {
+            background: #0f172a;
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-weight: 800;
+            font-size: 12px;
+            letter-spacing: 0.5px;
+            display: inline-block;
+        }
+        .stop-customer {
+            font-size: 14px;
+            font-weight: 800;
+            color: #0f172a;
+            margin-left: 6px;
+        }
+        .stop-dest {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1e3a8a;
+            margin-top: 2px;
+        }
+        .stop-meta {
+            text-align: right;
+            font-size: 11px;
+            font-weight: 600;
+            color: #334155;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .status-badge.completed { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+        .status-badge.pending { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+        /* Notes Box */
+        .notes-box {
+            background: #fef3c7;
+            border-left: 4px solid #d97706;
+            color: #92400e;
+            padding: 5px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            margin: 6px 10px;
+            border-radius: 2px;
+        }
+
+        /* Products Table */
+        .products-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+        }
+        .products-table th {
+            background: #f8fafc;
+            color: #475569;
+            font-weight: 700;
+            font-size: 10px;
+            text-transform: uppercase;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 1.5px solid #cbd5e1;
+            border-right: 1px solid #e2e8f0;
+            padding: 5px 8px;
+            text-align: left;
+        }
+        .products-table td {
+            padding: 5px 8px;
+            border-bottom: 1px solid #e2e8f0;
+            border-right: 1px solid #e2e8f0;
+            vertical-align: middle;
+        }
+        .products-table tr:last-child td {
+            border-bottom: none;
+        }
+        .products-table tr:nth-child(even) {
+            background-color: #fdfdfe;
+        }
+        .products-table th:last-child, .products-table td:last-child {
+            border-right: none;
+        }
+
+        .prod-code {
+            font-family: Consolas, "Courier New", monospace;
+            font-weight: 700;
+            font-size: 11px;
+            color: #0f172a;
+        }
+        .prod-desc {
+            font-size: 12px;
+            font-weight: 700;
+            color: #111;
+        }
+        .prod-dim {
+            font-size: 10.5px;
+            color: #475569;
+            margin-top: 1px;
+        }
+        .prod-barcode {
+            font-family: Consolas, "Courier New", monospace;
+            font-size: 9.5px;
+            color: #64748b;
+        }
+        .check-box {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #334155;
+            border-radius: 4px;
+            background: #fff;
+        }
+
+        /* Accessories & Pickups Banner */
+        .special-box {
+            padding: 4px 10px;
+            margin: 4px 10px 6px 10px;
+            border-radius: 4px;
+            font-size: 10.5px;
+        }
+        .accessories-box {
+            background: #f0fdf4;
+            border: 1px dashed #22c55e;
+            color: #166534;
+        }
+        .customer-pickup-box {
+            background: #eff6ff;
+            border: 1.5px solid #3b82f6;
+            color: #1e40af;
+            font-weight: 600;
+        }
+
+        /* Stop Footer for signature */
+        .stop-footer {
+            background: #f8fafc;
+            border-top: 1px solid #cbd5e1;
+            padding: 5px 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 10.5px;
+            color: #475569;
+        }
+        .sign-line {
+            display: inline-block;
+            width: 170px;
+            border-bottom: 1px solid #64748b;
+            margin-left: 6px;
+        }
+
+        /* Pickups Section Table */
+        .pickups-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11px;
+            margin-bottom: 15px;
+            border: 1.5px solid #94a3b8;
+            border-radius: 4px;
+            overflow: hidden;
+            page-break-inside: avoid;
+        }
+        .pickups-table th {
+            background: #334155;
+            color: #fff;
+            padding: 6px 8px;
+            text-align: left;
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+        .pickups-table td {
+            padding: 6px 8px;
+            border-bottom: 1px solid #cbd5e1;
+            border-right: 1px solid #e2e8f0;
+        }
+
+        /* End of document signatures */
+        .closing-box {
+            margin-top: 20px;
+            border: 1.5px solid #475569;
+            border-radius: 6px;
+            padding: 10px 14px;
+            background: #f8fafc;
+            page-break-inside: avoid;
+        }
+        .closing-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #cbd5e1;
+        }
+        .closing-cell {
+            font-size: 10.5px;
+            color: #334155;
+        }
+        .closing-line {
+            margin-top: 25px;
+            border-bottom: 1.5px solid #334155;
+        }
+
+        /* Buttons & Print view */
+        .no-print {
+            margin-bottom: 15px;
+            padding: 8px 12px;
+            background: #e2e8f0;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .btn-print {
+            background: #0284c7;
+            color: #fff;
+            border: none;
+            padding: 8px 18px;
+            font-size: 13px;
+            font-weight: 700;
+            border-radius: 5px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+        }
+        .btn-print:hover { background: #0369a1; }
+        .btn-close-win {
+            background: #64748b;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 600;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-left: 8px;
+        }
+        .btn-close-win:hover { background: #475569; }
+
+        @@media print {
+            body { padding: 0; font-size: 10.5px; }
+            .no-print { display: none !important; }
+            @@page { 
+                margin: 0.8cm 0.8cm; 
+                size: A4 portrait; 
+            }
+            .stop-card {
+                box-shadow: none !important;
+                border: 1px solid #64748b !important;
+            }
+            .section-header {
+                background: #1e293b !important;
+                color: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .stop-header {
+                background: #f1f5f9 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .stop-badge {
+                background: #0f172a !important;
+                color: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .notes-box {
+                background: #fffbeb !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .kpi-bar {
+                background: #f8fafc !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+</head>
+<body onload="window.print()">
+
+    <!-- Action Bar (Hidden when printing) -->
+    <div class="no-print">
+        <div style="font-weight: bold; color: #1e293b; font-size: 13px;">
+            📄 Distinta di Carico e Foglio Viaggio Autista
+        </div>
+        <div>
+            <button class="btn-print" onclick="window.print()">🖨️ Stampa Documento</button>
+            <button class="btn-close-win" onclick="window.close()">Chiudi</button>
+        </div>
+    </div>
+
+    <!-- Header Documento -->
+    <div class="doc-header">
+        <div class="doc-title">
+            <h1>Distinta di Carico & Foglio Viaggio</h1>
+            <div class="subtitle">
+                Giro / Zona: <strong style="color: #0d47a1; font-size: 15px;">@zoneText</strong> • Data Spedizione: <strong>@dateText</strong>
+            </div>
+        </div>
+        <div class="doc-meta">
+            <div>Filtro: <strong>@statusText</strong></div>
+            <div>Generato il: <strong>@DateTime.Now.ToString("dd/MM/yyyy HH:mm")</strong></div>
+            @if (!string.IsNullOrEmpty(ViewBag.DriverName))
+            {
+                <div>Autista Assegnato: <strong style="color: #0d47a1;">@ViewBag.DriverName</strong></div>
+            }
+            @if (!string.IsNullOrEmpty(ViewBag.ArchiveStatus))
+            {
+                <div>Stato Storico: <strong style="color: #166534;">@ViewBag.ArchiveStatus</strong></div>
+            }
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(ViewBag.ArchiveNotes))
+    {
+        <div style="background: #f1f5f9; border-left: 4px solid #0284c7; padding: 6px 12px; margin-bottom: 12px; font-size: 11px; border-radius: 2px;">
+            <strong>📝 Note Storico / Chiusura Giro:</strong> @ViewBag.ArchiveNotes
+        </div>
+    }
+
+    <!-- Barra KPI / Totali Giro -->
+    <div class="kpi-bar">
+        <div class="kpi-item">
+            <div class="kpi-label">Fermate (Clienti)</div>
+            <div class="kpi-value">@totalStops</div>
+        </div>
+        <div class="kpi-item">
+            <div class="kpi-label">Totale Ordini</div>
+            <div class="kpi-value">@totalOrders</div>
+        </div>
+        <div class="kpi-item">
+            <div class="kpi-label">Totale Colli</div>
+            <div class="kpi-value" style="color: #0284c7;">@totalColli</div>
+        </div>
+        @if (totalPezzi != totalColli && totalPezzi > 0)
+        {
+            <div class="kpi-item">
+                <div class="kpi-label">Pezzi Totali</div>
+                <div class="kpi-value">@totalPezzi</div>
+            </div>
+        }
+        @if (includePickups)
+        {
+            <div class="kpi-item">
+                <div class="kpi-label">Ritiri / Resi</div>
+                <div class="kpi-value" style="color: @(totalPickups > 0 ? "#b45309" : "#64748b");">@totalPickups</div>
+            </div>
+        }
+        @if (includeAccessories && totalAccessories > 0)
+        {
+            <div class="kpi-item">
+                <div class="kpi-label">Accessori</div>
+                <div class="kpi-value" style="color: #15803d;">@totalAccessories</div>
+            </div>
+        }
+    </div>
+
+    <!-- Sezione Consegne Clienti -->
+    <div class="section-header">
+        <span>📦 Consegne Programmate (Ordine di Fermata)</span>
+        <span style="font-size: 11px; font-weight: normal;">Verificare i colli prima dello scarico</span>
+    </div>
+
+    @if (Model.Customers.Count > 0)
+    {
+        var groupedByTour = Model.Customers.GroupBy(c => c.Items.FirstOrDefault()?.TourCode).OrderBy(g => g.Key);
+
+        foreach (var tourGroup in groupedByTour)
+        {
+            if (groupedByTour.Count() > 1)
+            {
+                <div style="background: #cbd5e1; padding: 4px 10px; font-weight: 800; font-size: 12px; margin-bottom: 8px; border-radius: 3px;">
+                    ZONA / GIRO: @(string.IsNullOrEmpty(tourGroup.Key) ? "N/D" : tourGroup.Key)
+                </div>
+            }
+
+            foreach (var c in tourGroup)
+            {
+                string cStatus = c.IsApproved ? "Consegnato" : "Da Consegnare";
+                string cClass = c.IsApproved ? "completed" : "pending";
+
+                <div class="stop-card">
+                    <!-- Intestazione della Fermata -->
+                    <div class="stop-header">
+                        <div style="display: flex; align-items: center; flex-wrap: wrap;">
+                            <span class="stop-badge">STOP #@c.SequenceOrder</span>
+                            <span class="stop-customer">@c.Customer</span>
+                        </div>
+                        <div class="stop-meta">
+                            <span>Ord: <strong style="font-size: 12px;">@c.OrderCode</strong></span>
+                            <span style="margin: 0 6px;">•</span>
+                            <span>Colli: <strong>@c.LoadedItems / @c.TotalItems</strong></span>
+                            <span style="margin: 0 6px;">•</span>
+                            <span class="status-badge @cClass">@cStatus</span>
+                        </div>
+                    </div>
+
+                    <!-- Destinazione / Indirizzo Consegna -->
+                    <div style="padding: 4px 10px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-size: 11.5px; display: flex; justify-content: space-between;">
+                        <div>
+                            📍 <strong>Destinazione:</strong> 
+                            <span style="color: #1e3a8a; font-weight: 700;">
+                                @(string.IsNullOrWhiteSpace(c.Destination) ? "Indirizzo cliente / Sede" : c.Destination)
+                            </span>
+                        </div>
+                        @if (c.IsPartial)
+                        {
+                            <span style="color: #c2410c; font-weight: 700; font-size: 10.5px;">⚠️ CARICO PARZIALE</span>
+                        }
+                    </div>
+
+                    <!-- Note di Consegna -->
+                    @if (!string.IsNullOrWhiteSpace(c.Notes))
+                    {
+                        <div class="notes-box">
+                            ⚠️ <strong>NOTE CONSEGNA:</strong> @c.Notes
+                        </div>
+                    }
+
+                    <!-- Tabella Prodotti / Articoli dell'Ordine -->
+                    <table class="products-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 25px; text-align: center;">#</th>
+                                <th style="width: 100px;">Codice Art.</th>
+                                <th>Descrizione Prodotto</th>
+                                <th style="width: 70px;">Misura</th>
+                                <th style="width: 90px;">Varianti</th>
+                                <th style="width: 55px; text-align: center;">Q.tà</th>
+                                <th style="width: 100px;">Barcode / SSCC</th>
+                                <th style="width: 65px; text-align: center;">Carico</th>
+                                <th style="width: 45px; text-align: center;">Scarico</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                int itemIndex = 1;
+                            }
+                            @foreach (var item in c.Items)
+                            {
+                                <tr>
+                                    <td style="text-align: center; color: #64748b; font-weight: bold;">@(itemIndex++)</td>
+                                    <td class="prod-code">@item.ItemCode</td>
+                                    <td>
+                                        <div class="prod-desc">
+                                            @(string.IsNullOrWhiteSpace(item.ItemDescription) ? "Articolo senza descrizione" : item.ItemDescription)
+                                        </div>
+                                    </td>
+                                    <td class="prod-dim">
+                                        @(string.IsNullOrWhiteSpace(item.Measures) ? "-" : item.Measures)
+                                    </td>
+                                    <td class="prod-dim" style="font-size: 8px;">
+                                        @(string.IsNullOrWhiteSpace(item.Dimensions) ? "-" : item.Dimensions)
+                                    </td>
+                                    <td style="text-align: center; font-weight: 800; font-size: 12px; color: #0f172a;">
+                                        @Math.Max(1, item.Pieces) pz
+                                    </td>
+                                    <td class="prod-barcode">
+                                        @(string.IsNullOrWhiteSpace(item.ItemBarcode) ? "-" : item.ItemBarcode)
+                                    </td>
+                                    <td style="text-align: center;">
+                                        @if (item.IsLoaded)
+                                        {
+                                            <span style="color: #166534; font-weight: 700; font-size: 10px;">✔ Caricato</span>
+                                        }
+                                        else
+                                        {
+                                            <span style="color: #94a3b8; font-size: 10px;">Da verificare</span>
+                                        }
+                                    </td>
+                                    <td style="text-align: center;">
+                                        <div class="check-box"></div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <!-- Box Accessori (se inclusi e presenti) -->
+                    @if (includeAccessories && c.Accessories.Any(a => a.IsIncluded))
+                    {
+                        <div class="special-box accessories-box">
+                            <strong>🔧 ACCESSORI INCLUSI DA CONSEGNARE:</strong>
+                            <div style="margin-top: 2px;">
+                                @foreach (var acc in c.Accessories.Where(a => a.IsIncluded))
+                                {
+                                    <span style="display: inline-block; margin-right: 12px;">
+                                        • <strong>@acc.Quantity @acc.Unit</strong> @acc.Description (Cod: @acc.AccessoryCode)
+                                        @if (!string.IsNullOrEmpty(acc.Notes)) { <em style="color: #14532d;">(@acc.Notes)</em> }
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    }
+
+                    <!-- Box Ritiri / Resi presso questo cliente -->
+                    @if (c.CustomerPickups.Any())
+                    {
+                        <div class="special-box customer-pickup-box">
+                            <strong>🔄 ATTENZIONE RITIRO DA EFFETTUARE PRESSO QUESTO CLIENTE:</strong>
+                            @foreach (var cp in c.CustomerPickups)
+                            {
+                                <div style="margin-top: 2px;">
+                                    • Ritiro <strong>@cp.Pieces pz</strong> - Motivo: <strong>@cp.Reason</strong>
+                                    @(!string.IsNullOrEmpty(cp.ItemDescription) ? $"({cp.ItemDescription})" : "")
+                                    @(cp.IsCompleted ? " [GIÀ RITIRATO ✔]" : " [DA RITIRARE SUL POSTO ⚠️]")
+                                </div>
+                            }
+                        </div>
+                    }
+
+                    <!-- Footer Fermata: Firma e Note Autista -->
+                    <div class="stop-footer">
+                        <div>
+                            <span>Note Autista / Anomalie:</span>
+                            <span class="sign-line" style="width: 250px;"></span>
+                        </div>
+                        <div>
+                            <span>Firma Cliente per Ricevuta:</span>
+                            <span class="sign-line"></span>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    }
+    else
+    {
+        <div style="padding: 30px; text-align: center; border: 1.5px dashed #cbd5e1; border-radius: 6px; color: #64748b; font-size: 13px;">
+            Nessun ordine trovato per la data e la zona selezionata.
+        </div>
+    }
+
+    <!-- Sezione Ritiri Pianificati Globale -->
+    @if (includePickups && Model.Pickups.Count > 0)
+    {
+        <div class="section-header" style="background: #b45309; margin-top: 20px;">
+            <span>🔄 Ritiri Pianificati del Giro (@Model.Pickups.Count)</span>
+            <span style="font-size: 11px; font-weight: normal;">Effettuare il controllo materiale e caricare sul mezzo</span>
+        </div>
+
+        <table class="pickups-table">
+            <thead>
+                <tr>
+                    <th style="width: 30px; text-align: center;">#</th>
+                    <th style="width: 180px;">Cliente</th>
+                    <th style="width: 130px;">Motivo Ritiro</th>
+                    <th>Descrizione Materiale / Note</th>
+                    <th style="width: 55px; text-align: center;">Pezzi</th>
+                    <th style="width: 80px; text-align: center;">Stato</th>
+                    <th style="width: 50px; text-align: center;">Visto</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int pIndex = 1;
+                }
+                @foreach (var p in Model.Pickups)
+                {
+                    string pStatus = p.IsCompleted ? "Effettuato" : "Da Fare";
+                    string pClass = p.IsCompleted ? "completed" : "pending";
+                    <tr>
+                        <td style="text-align: center; font-weight: bold; color: #64748b;">@(pIndex++)</td>
+                        <td>
+                            <strong>@p.Customer</strong>
+                            @if (!string.IsNullOrEmpty(p.OrderCode))
+                            {
+                                <div style="font-size: 10px; color: #64748b;">Rif. Ord: @p.OrderCode</div>
+                            }
+                        </td>
+                        <td><strong>@p.Reason</strong></td>
+                        <td>
+                            <div>@(string.IsNullOrEmpty(p.ItemDescription) ? "Nessuna descrizione specifica" : p.ItemDescription)</div>
+                            @if (!string.IsNullOrEmpty(p.OfficeNotes))
+                            {
+                                <div style="font-size: 10px; color: #b45309; font-weight: 600; margin-top: 2px;">Note Ufficio: @p.OfficeNotes</div>
+                            }
+                        </td>
+                        <td style="text-align: center; font-weight: 800; font-size: 12px;">@p.Pieces pz</td>
+                        <td style="text-align: center;">
+                            <span class="status-badge @pClass">@pStatus</span>
+                        </td>
+                        <td style="text-align: center;">
+                            <div class="check-box"></div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <!-- Chiusura Foglio Viaggio & Firme Finali -->
+    <div class="closing-box">
+        <div style="display: flex; justify-content: space-between; font-weight: 700; font-size: 11px;">
+            <span>RIASSUNTO CHIUSURA GIRO DI SPEDIZIONE</span>
+            <span>DATA VIAGGIO: @dateText</span>
+        </div>
+        <div class="closing-grid">
+            <div class="closing-cell">
+                <div>Orario Partenza: ____________</div>
+                <div style="margin-top: 4px;">Km Partenza: ____________</div>
+                <div style="margin-top: 4px;">Targa / Mezzo: ____________</div>
+            </div>
+            <div class="closing-cell">
+                <div>Orario Rientro: ____________</div>
+                <div style="margin-top: 4px;">Km Rientro: ____________</div>
+                <div style="margin-top: 4px;">Km Totali: ____________</div>
+            </div>
+            <div class="closing-cell">
+                <div>Colli Consegnati: ______ / @totalColli</div>
+                <div style="margin-top: 4px;">Ritiri Eseguiti: ______ / @totalPickups</div>
+                <div style="margin-top: 4px;">Anomalie segnalate: [ ] SI  [ ] NO</div>
+            </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-top: 15px;">
+            <div style="width: 45%;">
+                <div style="font-size: 10.5px; font-weight: 600;">Firma Autista / Vettore:</div>
+                <div class="closing-line"></div>
+            </div>
+            <div style="width: 45%;">
+                <div style="font-size: 10.5px; font-weight: 600;">Firma Responsabile Logistica / Spedizioni:</div>
+                <div class="closing-line"></div>
+            </div>
+        </div>
+    </div>
+
+</body>
+</html>

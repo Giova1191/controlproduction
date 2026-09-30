@@ -13,7 +13,33 @@
                 document.documentElement.classList.remove('light-theme');
             }
         })();
+        
+        // PWA Service Worker
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js').then(function(registration) {
+                    console.log('ServiceWorker registration successful');
+                }, function(err) {
+                    console.log('ServiceWorker registration failed: ', err);
+                });
+            });
+        }
     </script>
+    <script type="module">
+        import hotwiredTurbo from 'https://cdn.skypack.dev/@@hotwired/turbo';
+        
+        // Pulisce tutti gli intervalli (es. polling in Driver.cshtml) quando si cambia pagina
+        document.addEventListener("turbo:visit", function() {
+            let id = window.setTimeout(function() {}, 0);
+            while (id--) window.clearTimeout(id); 
+        });
+    </script>
+    <link rel="manifest" href="~/manifest.json">
+    <meta name="theme-color" content="#0d6efd" />
+    <link rel="apple-touch-icon" href="/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HubMES">
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <style>
@@ -286,6 +312,9 @@
                 </a>
                 <a href="~/Reports" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Reports" ? "active" : "")">
                     <i class="bi bi-file-earmark-text me-3"></i> Report Sessioni
+                </a>
+                <a href="~/Shipping" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "Shipping" ? "active" : "")">
+                    <i class="bi bi-truck me-3 text-info"></i> Controllo Spedizioni
                 </a>
                 <a href="~/ProductCost" class="@(ViewContext.RouteData.Values["Controller"]?.ToString() == "ProductCost" ? "active" : "")">
                     <i class="bi bi-calculator me-3"></i> Calcolo Costi

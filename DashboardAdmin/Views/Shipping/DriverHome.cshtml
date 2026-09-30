@@ -1,0 +1,180 @@
+@{
+    Layout = null;
+    var deliveryDate = ViewBag.DeliveryDate as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var driverName = ViewBag.DriverName as string ?? "Autista";
+}
+<!DOCTYPE html>
+<html lang="it" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Home Autista</title>
+    
+    <!-- PWA Settings -->
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#0d6efd" />
+    <link rel="apple-touch-icon" href="/icon-192.jpg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HubMES">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    
+    <style>
+        :root {
+            --app-bg: #090d16;
+            --card-bg: rgba(18, 24, 38, 0.85);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --cyan: #38bdf8;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+        }
+
+        body {
+            background-color: var(--app-bg);
+            color: #f1f5f9;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .mobile-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            text-decoration: none;
+            display: block;
+            color: inherit;
+        }
+        .mobile-card:active {
+            transform: scale(0.97);
+        }
+
+        .pulse-new {
+            animation: pulse-border 2s infinite;
+        }
+        @@keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+        }
+    </style>
+</head>
+<body>
+    <header class="sticky-top px-3 py-3 d-flex justify-content-between align-items-center shadow-lg" 
+            style="background: rgba(9,13,22,0.95); backdrop-filter: blur(14px); border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 1030;">
+        <div class="d-flex align-items-center gap-3">
+            <div class="d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-25 border border-info" style="width:60px;height:60px;">
+                <i class="bi bi-person-circle text-info fs-1"></i>
+            </div>
+            <div>
+                <div class="fw-bold text-white lh-1" style="font-size:1.6rem;">
+                    @driverName
+                </div>
+                <div class="mt-2">
+                    <input type="date" id="datePicker" class="form-control bg-dark text-info border-info fw-bold" style="border-radius: 10px;" value="@(DateTime.TryParse(deliveryDate, out DateTime d) ? d.ToString("yyyy-MM-dd") : deliveryDate)" onchange="window.location.href='/Shipping/Driver?deliveryDate='+this.value">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="container-fluid px-3 pt-4">
+        <h5 class="fw-bold text-white mb-3"><i class="bi bi-truck text-warning me-2"></i>I tuoi Giri Attivi</h5>
+        <div id="toursContainer" class="d-flex flex-column gap-3 mb-5">
+            <div class="text-center text-white-50 mt-5">
+                <div class="spinner-border text-info" role="status"></div>
+                <div class="mt-2">Caricamento giri...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        var driverName = "@driverName";
+        var deliveryDate = "@deliveryDate";
+        var knownTours = new Set();
+
+        function loadTours() {
+            fetch(`/Shipping/GetActiveToursForDriver?deliveryDate=${deliveryDate}`)
+                .then(res => res.json())
+                .then(data => {
+                    const container = document.getElementById('toursContainer');
+                    if (data.length === 0) {
+                        let selectedDate = new Date(document.getElementById('datePicker').value);
+                        let today = new Date();
+                        today.setHours(0,0,0,0);
+                        
+                        if (selectedDate > today) {
+                            container.innerHTML = `
+                                <div class="mobile-card p-4 text-center border border-warning border-opacity-25">
+                                    <i class="bi bi-calendar-x fs-1 text-warning mb-2"></i>
+                                    <h5 class="text-white">Giro non ancora pronto</h5>
+                                    <p class="text-white-50 small mb-0">L'ufficio non ha ancora pianificato le consegne per questa data futura.</p>
+                                </div>`;
+                        } else {
+                            container.innerHTML = `
+                                <div class="mobile-card p-4 text-center">
+                                    <i class="bi bi-emoji-smile fs-1 text-white-50 mb-2"></i>
+                                    <h5 class="text-white">Nessun giro assegnato</h5>
+                                    <p class="text-white-50 small mb-0">Non ci sono giri previsti per questa data o sono già tutti archiviati nello storico.</p>
+                                </div>`;
+                        }
+                        return;
+                    }
+
+                    let html = '';
+                    let currentTours = new Set();
+                    data.forEach(t => {
+                        currentTours.add(t.tourCode);
+                        let isNew = !knownTours.has(t.tourCode) && knownTours.size > 0;
+                        let statusColor = t.isDelivered ? "success" : "info";
+                        let statusIcon = t.isDelivered ? "bi-check-circle-fill" : "bi-box-seam";
+                        let badgeHtml = t.isDelivered 
+                            ? `<span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50 px-2 py-1"><i class="bi bi-check-all me-1"></i>CONSEGNATO</span>`
+                            : `<span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-50 px-2 py-1"><i class="bi bi-truck me-1"></i>IN CORSO</span>`;
+                            
+                        let pickupsHtml = (t.pendingPickups > 0 || t.completedPickups > 0) 
+                            ? `<span class="text-warning"><i class="bi bi-arrow-down-left-square"></i> ${t.completedPickups}/${t.pendingPickups + t.completedPickups} ritiri</span>`
+                            : ``;
+
+                        html += `
+                            <a href="/Shipping/Driver?tourCode=${encodeURIComponent(t.tourCode)}&deliveryDate=${deliveryDate}&driverName=${encodeURIComponent(driverName)}" 
+                               class="mobile-card p-3 ${isNew ? 'pulse-new border-info' : ''}">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <div class="fw-bold text-white fs-4 d-flex align-items-center gap-2">
+                                        <i class="bi ${statusIcon} text-${statusColor}"></i> ${t.tourCode}
+                                    </div>
+                                    ${badgeHtml}
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center text-white-50 small mt-3">
+                                    <span><i class="bi bi-people me-1"></i>${t.totalCustomers} clienti</span>
+                                    ${pickupsHtml}
+                                    <span class="font-mono fw-bold text-${t.loadedColli == t.totalColli && t.totalColli > 0 ? 'success' : 'warning'}">${t.loadedColli}/${t.totalColli} colli</span>
+                                </div>
+                                <div class="progress mt-2" style="height: 6px; background-color: rgba(255,255,255,0.1);">
+                                    <div class="progress-bar bg-${statusColor}" role="progressbar" style="width: ${t.percent}%;"></div>
+                                </div>
+                            </a>
+                        `;
+                    });
+                    
+                    container.innerHTML = html;
+                    knownTours = currentTours;
+                })
+                .catch(err => console.error(err));
+        }
+
+        // Carica subito e poi ogni 5 secondi
+        loadTours();
+        setInterval(loadTours, 5000);
+    </script>
+</body>
+</html>

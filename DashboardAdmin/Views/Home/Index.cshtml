@@ -233,7 +233,7 @@
     }
 
     // Configurazione comune per i grafici
-    const commonOptions = {
+    var commonOptions = {
         responsive: true,
         plugins: { legend: { display: false } },
         scales: {
@@ -242,7 +242,7 @@
         }
     };
 
-    let prodChart, statusChart, topOpsChart;
+    var prodChart, statusChart, topOpsChart;
 
     // BAR CHART: PRODUTTIVITÀ
     prodChart = new Chart(document.getElementById('prodBarChart').getContext('2d'), {

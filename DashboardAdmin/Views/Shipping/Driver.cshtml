@@ -1,0 +1,1886 @@
+@model DashboardAdmin.Controllers.ShippingIndexViewModel
+@{
+    Layout = null; // Layout autonomo a tutto schermo per smartphone e lettori barcode
+    var tourCode = ViewBag.TourCode as string ?? "ZONA 3";
+    var deliveryDate = ViewBag.DeliveryDate as string ?? DateTime.Today.ToString("yyyy-MM-dd");
+    var driverName = ViewBag.DriverName as string ?? "Autista";
+    var pendingPickupsCount = Model.PendingPickups;
+    var completedPickupsCount = Model.CompletedPickups;
+}
+
+<!DOCTYPE html>
+<html lang="it" data-bs-theme="dark">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Device Autista - @tourCode</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    
+    <style>
+        :root {
+            --app-bg: #090d16;
+            --card-bg: rgba(18, 24, 38, 0.85);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --cyan: #38bdf8;
+            --emerald: #10b981;
+            --amber: #f59e0b;
+            --rose: #f43f5e;
+            --indigo: #818cf8;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: var(--app-bg);
+            color: #f1f5f9;
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            min-height: 100vh;
+            padding-bottom: 90px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glass Cards */
+        .mobile-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            border-radius: 18px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .mobile-card-accent-cyan {
+            border: 1.5px solid rgba(56, 189, 248, 0.4);
+            box-shadow: 0 8px 24px rgba(56, 189, 248, 0.15);
+        }
+
+        .mobile-card-accent-amber {
+            border: 1.5px solid rgba(245, 158, 11, 0.4);
+            box-shadow: 0 8px 24px rgba(245, 158, 11, 0.15);
+        }
+
+        .mobile-card-accent-emerald {
+            border: 1.5px solid rgba(16, 185, 129, 0.4);
+            box-shadow: 0 8px 24px rgba(16, 185, 129, 0.15);
+        }
+
+        /* Nav Pills / Segmented Controls */
+        .driver-tabs {
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--card-border);
+            border-radius: 16px;
+            padding: 4px;
+            gap: 4px;
+        }
+        .driver-tabs .nav-link {
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 12px 14px;
+            color: #94a3b8;
+            border: none;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+        .driver-tabs .nav-link.active {
+            background: linear-gradient(135deg, #0284c7, #0369a1);
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.4);
+        }
+        .driver-tabs .nav-link#tab-ritiri.active {
+            background: linear-gradient(135deg, #d97706, #b45309);
+            box-shadow: 0 4px 14px rgba(217, 119, 6, 0.4);
+        }
+        .driver-tabs .nav-link#tab-archivio.active {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Notifica Ritiro Badge */
+        .notification-pulse {
+            animation: pulse-badge 1.8s infinite;
+        }
+        @@keyframes pulse-badge {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.15); opacity: 0.85; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Laser Scanner Area */
+        .laser-box {
+            background: linear-gradient(145deg, rgba(30, 41, 59, 0.7), rgba(15, 23, 42, 0.9));
+            border: 2px solid var(--cyan);
+            border-radius: 18px;
+            box-shadow: 0 8px 24px rgba(56, 189, 248, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+        .laser-box::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 2px;
+            background: linear-gradient(90deg, transparent, #38bdf8, transparent);
+            animation: scan-line 2.5s infinite linear;
+        }
+        @@keyframes scan-line {
+            0% { top: 0; opacity: 0; }
+            50% { opacity: 1; }
+            100% { top: 100%; opacity: 0; }
+        }
+
+        /* Office Note Banner (High Visibility) */
+        .office-note-banner {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.08));
+            border: 2px solid #f59e0b;
+            border-left: 6px solid #f59e0b;
+            border-radius: 14px;
+            padding: 12px 14px;
+            box-shadow: 0 4px 18px rgba(245, 158, 11, 0.25);
+        }
+
+        /* Pickup Cards */
+        .pickup-item-card {
+            background: var(--card-bg);
+            border: 1.5px solid rgba(245, 158, 11, 0.35);
+            border-radius: 16px;
+            padding: 14px;
+            margin-bottom: 12px;
+            transition: all 0.2s ease;
+        }
+        .pickup-item-card.completed {
+            border-color: rgba(16, 185, 129, 0.4);
+            background: rgba(16, 185, 129, 0.06);
+        }
+
+        /* Big Touch Buttons */
+        .btn-touch-primary {
+            min-height: 52px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+            transition: transform 0.1s ease, filter 0.2s ease;
+        }
+        .btn-touch-primary:active {
+            transform: scale(0.97);
+        }
+
+        .missing-collo-item {
+            background: rgba(244, 63, 94, 0.1);
+            border-left: 4px solid var(--rose);
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+        }
+
+        .loaded-collo-item {
+            background: rgba(16, 185, 129, 0.1);
+            border-left: 4px solid var(--emerald);
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ======================================================== -->
+    <!-- HEADER FISSO MOBILE (APP BAR) -->
+    <!-- ======================================================== -->
+    <header class="sticky-top px-3 py-3 d-flex justify-content-between align-items-center shadow-lg" 
+            style="background: rgba(9,13,22,0.95); backdrop-filter: blur(14px); border-bottom: 2px solid rgba(255,255,255,0.1); z-index: 1030;">
+        <!-- LEFT: Giro + Autista -->
+        <div class="d-flex align-items-center gap-3">
+            <a href="~/Shipping/Driver" class="btn btn-outline-info rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 48px; height: 48px; min-width: 48px;">
+                <i class="bi bi-arrow-left fs-3"></i>
+            </a>
+            <div class="d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-25 border border-info d-none d-sm-flex" style="width:60px;height:60px;">
+                <i class="bi bi-truck text-info fs-1"></i>
+            </div>
+            <div>
+                <div class="fw-bold text-white lh-1" style="font-size:1.6rem;">
+                    @{
+                        DateTime d;
+                        if(DateTime.TryParse(deliveryDate, out d)) { @d.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("it-IT")) }
+                        else { @deliveryDate }
+                    }
+                </div>
+                <div class="text-white-50 mt-1 fs-6">@driverName</div>
+            </div>
+        </div>
+
+        <!-- RIGHT: Azioni -->
+        <div class="d-flex align-items-center gap-3">
+            @if (ViewBag.IsTourDelivered == true)
+            {
+                <span class="badge bg-success fw-bold px-3 py-2 d-flex align-items-center gap-2" style="border-radius:20px; font-size:1.05rem;" id="badgeHeaderDelivered">
+                    <i class="bi bi-check-circle-fill fs-5"></i> CONSEGNATO
+                </span>
+            }
+            else
+            {
+                <button class="btn btn-success fw-bold px-3 py-2 d-flex align-items-center gap-2 shadow" type="button" onclick="openConfirmTourDeliveryModal()" id="btnHeaderConfirmDelivery" style="border-radius:20px; font-size:1.05rem;">
+                    <i class="bi bi-check2-circle fs-4"></i>
+                    <span class="d-none d-sm-inline">FINE GIRO</span>
+                </button>
+            }
+        </div>
+    </header>
+
+    <div class="container-fluid px-3 pt-3">
+
+        @{
+            bool isTourDelivered = ViewBag.IsTourDelivered == true;
+        }
+            <!-- ======================================================== -->
+            <!-- SEGMENTED TABS: 1. CONSEGNE / CARICO  VS  2. RITIRI UFFICIO -->
+            <!-- ======================================================== -->
+            <ul class="nav nav-pills nav-fill driver-tabs mb-4 gap-2" id="driverTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active d-flex flex-column align-items-center justify-content-center py-2 px-2 rounded-4" id="tab-consegne" data-bs-toggle="pill" data-bs-target="#content-consegne" type="button" role="tab">
+                        <i class="bi bi-box-seam fs-3 mb-1"></i>
+                        <span class="fs-6 fw-bold">Consegne</span>
+                        <span class="badge bg-dark border border-secondary font-mono mt-1" style="font-size:0.75rem;" id="badgeDeliveryCount">@Model.LoadedColli/@Model.TotalColli</span>
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link d-flex flex-column align-items-center justify-content-center py-2 px-2 position-relative rounded-4" id="tab-ritiri" data-bs-toggle="pill" data-bs-target="#content-ritiri" type="button" role="tab">
+                        <i class="bi bi-arrow-down-left-square fs-3 mb-1"></i>
+                        <span class="fs-6 fw-bold">Ritiri</span>
+                        @if (pendingPickupsCount > 0)
+                        {
+                            <span class="badge bg-warning text-dark font-mono notification-pulse mt-1" style="font-size:0.75rem;" id="badgePickupCount">@pendingPickupsCount</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-secondary font-mono mt-1" style="font-size:0.75rem;" id="badgePickupCount">@Model.TotalPickups</span>
+                        }
+                    </button>
+                </li>
+
+            </ul>
+
+            <div class="tab-content" id="driverTabsContent">
+
+            <!-- ======================================================== -->
+            <!-- TAB 1: CONSEGNE E CARICO COLLI (PISTOLA BARCODE + CAMERA) -->
+            <!-- ======================================================== -->
+            <div class="tab-pane fade show active" id="content-consegne" role="tabpanel">
+                <div id="tourDeliveredBanner_consegne">
+                    @if (isTourDelivered)
+                    {
+                        <div class="mobile-card p-4 text-center text-warning shadow-lg mt-4" style="border: 2px solid #f59e0b;">
+                            <i class="bi bi-shield-check display-3 mb-2"></i>
+                            <h3 class="fw-bold mb-2">Giro Completato</h3>
+                            <p class="text-white-50 small mb-0">Tutti i colli sono stati caricati. In attesa di convalida da parte dell'ufficio.</p>
+                        </div>
+                    }
+                </div>
+                
+                <div>
+                    <!-- SEQUENZA DI STIVAGGIO STABILITA DALL'UFFICIO -->
+                @if (Model.Customers.Any())
+                {
+                    <div class="mb-3">
+                        <div class="d-flex align-items-center justify-content-between mb-2 px-1">
+                            <span class="small fw-bold text-info text-uppercase"><i class="bi bi-map me-1"></i>Fermate del Giro</span>
+                            <span class="badge bg-secondary">@Model.Customers.Count clienti</span>
+                        </div>
+
+                        <div class="d-flex flex-column gap-2" id="summaryCustomerList">
+                            @for (int idx = 0; idx < Model.Customers.Count; idx++)
+                            {
+                                var cust = Model.Customers[idx];
+                                var isDone = cust.IsComplete;
+                                var hasNote = !string.IsNullOrWhiteSpace(cust.Notes);
+                                var hasPickups = cust.CustomerPickups.Any();
+
+                                <div class="mobile-card p-3 @(isDone ? "mobile-card-accent-emerald" : "")">
+                                    <div class="d-flex align-items-center gap-3">
+                                        <!-- Numero Sequenza -->
+                                        <div class="d-flex align-items-center justify-content-center rounded-circle fw-bold font-mono @(isDone ? "bg-success text-white" : cust.SequenceOrder == 1 ? "bg-info text-dark" : "bg-dark border border-secondary text-white")" style="width:48px;height:48px;min-width:48px;font-size:1.3rem;">
+                                            @cust.SequenceOrder
+                                        </div>
+
+                                        <!-- Cliente + Info -->
+                                        <div class="flex-grow-1 overflow-hidden">
+                                            <div class="fw-bold @(isDone ? "text-success" : "text-white") text-truncate" style="font-size:1.1rem;">
+                                                @cust.Customer
+                                                @if (cust.SequenceOrder == 1) { <span class="badge bg-info text-dark ms-1" style="font-size:0.7rem;">FONDO</span> }
+                                                @if (cust.IsPartial) { <span class="badge bg-warning text-dark ms-1 font-mono" style="font-size:0.7rem;">PARZIALE</span> }
+                                            </div>
+                                            <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                                                <span class="text-white-50 text-truncate" style="font-size: 0.85rem;"><i class="bi bi-geo-alt text-danger me-1"></i>@(string.IsNullOrEmpty(cust.Destination) ? "Sede cliente" : cust.Destination)</span>
+                                            </div>
+                                            @if (hasNote)
+                                            {
+                                                <div class="mt-1 px-2 py-1 rounded d-flex align-items-center gap-1" style="background:rgba(245,158,11,0.12); border-left:3px solid #f59e0b; font-size:0.75rem;">
+                                                    <i class="bi bi-pin-angle-fill text-warning"></i>
+                                                    <span class="text-warning fw-semibold">@cust.Notes</span>
+                                                </div>
+                                            }
+                                            @if (hasPickups)
+                                            {
+                                                <div class="mt-1 small text-warning d-flex align-items-center gap-1" style="font-size:0.75rem;">
+                                                    <i class="bi bi-arrow-down-left-square-fill"></i>
+                                                    <span>Ritiro da questo cliente</span>
+                                                </div>
+                                            }
+                                        </div>
+
+                                        <!-- Colli Caricati -->
+                                        <div class="text-end font-mono">
+                                            <div class="fw-bold @(isDone ? "text-success" : "text-warning")" style="font-size:1.3rem;">@cust.LoadedItems/@cust.TotalItems</div>
+                                            <div class="text-white-50" style="font-size:0.75rem;">colli</div>
+                                        </div>
+                                    </div>
+
+                                    @if (cust.IsPartial)
+                                    {
+                                        <div class="mt-2 px-2 py-1 rounded d-flex align-items-center gap-2" style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); font-size:0.78rem;">
+                                            <i class="bi bi-pie-chart-fill text-warning"></i>
+                                            <span class="text-warning">Parziale: autorizzati <strong>@cust.IncludedItemsCount</strong>/@cust.TotalOrderItemsCount colli</span>
+                                        </div>
+                                    }
+
+                                    @if (cust.Accessories.Count > 0)
+                                    {
+                                        <div class="mt-2 px-2 py-1 rounded" style="background:rgba(56,189,248,0.07); border:1px solid rgba(56,189,248,0.2); font-size:0.75rem;">
+                                            <div class="text-info fw-bold mb-1"><i class="bi bi-tools me-1"></i>Accessori: @cust.IncludedAccessoriesCount/@cust.TotalAccessoriesCount inclusi</div>
+                                            <div class="d-flex flex-wrap gap-1">
+                                                @foreach (var acc in cust.Accessories)
+                                                {
+                                                    if (acc.IsIncluded)
+                                                    {
+                                                        <span class="badge bg-success bg-opacity-20 text-success border border-success border-opacity-40" style="font-size:0.68rem;"><i class="bi bi-check me-1"></i>@acc.Description (@acc.Quantity @acc.Unit)</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="badge bg-secondary text-white-50 text-decoration-line-through" style="font-size:0.68rem;">@acc.Description</span>
+                                                    }
+                                                }
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <!-- Dettaglio Colli (Real-Time) -->
+                                    <div class="mt-3 pt-2 border-top border-secondary border-opacity-25">
+                                        <div class="text-white-50 mb-2" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px;"><i class="bi bi-list-check me-1"></i>Dettaglio Colli:</div>
+                                        <div class="d-flex flex-column gap-1">
+                                            @foreach (var item in cust.Items.Where(i => i.IsIncludedInTour).OrderByDescending(i => i.IsLoaded))
+                                            {
+                                                <div class="tour-item-row d-flex align-items-center gap-2 p-2 rounded" data-loaded="@item.IsLoaded.ToString().ToLower()" data-customer="@cust.Customer" data-barcode="@item.ItemBarcode" style="background: @(item.IsLoaded ? "rgba(16, 185, 129, 0.1)" : "rgba(255,255,255,0.03)"); border-left: 2px solid @(item.IsLoaded ? "#10b981" : "#475569");">
+                                                    <i class="bi @(item.IsLoaded ? "bi-check-circle-fill text-success" : "bi-circle text-secondary")" style="font-size: 0.85rem;"></i>
+                                                    <div class="flex-grow-1 text-truncate">
+                                                        <span class="text-white small @(item.IsLoaded ? "fw-semibold" : "")">@item.ItemDescription</span>
+                                                        <div class="text-info font-mono" style="font-size: 0.65rem;">@item.ItemBarcode</div>
+                                                    </div>
+                                                    @if (item.IsLoaded)
+                                                    {
+                                                        <button type="button" class="btn btn-sm text-danger p-1 border-0" onclick="undoScan('@item.ItemBarcode')" title="Annulla carico">
+                                                            <i class="bi bi-trash3" style="font-size: 1.1rem;"></i>
+                                                        </button>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <!-- BOX SCANSIONE BARCODE -->
+                <div id="scannerSection">
+                @if (!isTourDelivered)
+                {
+                    <div class="laser-box p-4 mb-4 rounded-4" style="border: 2px solid rgba(56, 189, 248, 0.4); background: rgba(0,0,0,0.3);">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <div class="fw-bold text-info fs-5"><i class="bi bi-upc-scan me-2"></i>SCANSIONE COLLI</div>
+                            <button type="button" class="btn btn-sm btn-outline-info rounded-pill px-3 shadow-sm" onclick="toggleCameraScanner()">
+                                <i class="bi bi-camera me-1"></i><span id="camBtnText">Fotocamera</span>
+                            </button>
+                        </div>
+
+                    <form id="scanForm" onsubmit="handleManualScan(event)">
+                        <div class="input-group shadow-lg" style="height: 80px;">
+                            <input type="text" id="barcodeInput" 
+                                   class="form-control bg-dark text-white border-info font-mono fw-bold text-uppercase text-center" 
+                                   style="font-size: 2.2rem; letter-spacing: 2px;"
+                                   placeholder="SPARA QUI" 
+                                   autocomplete="off" autofocus />
+                            <button class="btn btn-info px-4 fw-bold" type="submit" id="btnSubmitScan">
+                                <i class="bi bi-arrow-return-left" style="font-size: 2.5rem;"></i>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="cameraScannerWrapper" class="mt-4 text-center" style="display:none;">
+                        <div id="reader" style="width: 100%; max-width: 320px; margin: 0 auto; border-radius: 14px; overflow: hidden;" class="border border-info shadow"></div>
+                        <div class="small text-white-50 mt-1">Inquadra il barcode (lettura continua)</div>
+                    </div>
+
+                    <!-- Shortcut Test -->
+                    <div class="mt-3 pt-2 border-top border-secondary border-opacity-25">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="text-white-50" style="font-size: 0.72rem;">Colli rapidi (test):</span>
+                            <button type="button" class="btn btn-link text-warning p-0 text-decoration-none" style="font-size: 0.72rem;" onclick="resetTour()">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Azzera
+                            </button>
+                        </div>
+                        <div class="d-flex flex-wrap gap-1">
+                            @if (Model.Customers.Any())
+                            {
+                                foreach (var cust in Model.Customers)
+                                {
+                                    foreach (var itm in cust.Items.Where(i => i.IsIncludedInTour && !i.IsLoaded).Take(2))
+                                    {
+                                        var shortCode = itm.ItemBarcode.Length > 6 ? itm.ItemBarcode.Substring(itm.ItemBarcode.Length - 6) : itm.ItemBarcode;
+                                        <button type="button" class="btn btn-sm btn-outline-info py-1 px-2" style="font-size:0.72rem; border-radius: 16px;" onclick="testScan('@itm.ItemBarcode')">
+                                            <i class="bi bi-upc me-1"></i>...@shortCode
+                                        </button>
+                                    }
+                                    foreach (var exclItm in cust.Items.Where(i => !i.IsIncludedInTour).Take(1))
+                                    {
+                                        var shortCode = exclItm.ItemBarcode.Length > 6 ? exclItm.ItemBarcode.Substring(exclItm.ItemBarcode.Length - 6) : exclItm.ItemBarcode;
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size:0.72rem; border-radius: 16px;" onclick="testScan('@exclItm.ItemBarcode')" title="Collo escluso dall'ufficio">
+                                            ⛔ ...@shortCode
+                                        </button>
+                                    }
+                                }
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RISULTATO DINAMICO DELLA SCANSIONE (Card Avanzamento Cliente) -->
+                <div id="scanResultContainer">
+                    <div class="mobile-card p-4 text-center text-white-50 shadow-sm" id="emptyStateCard">
+                        <div class="display-5 mb-2 text-info opacity-75">📦</div>
+                        <h5 class="text-white fw-bold">Pronto per la Lettura Colli</h5>
+                        <p class="small mb-0">Spara il primo codice a barre per verificare collo, sequenza di stivaggio e colli mancanti.</p>
+                    </div>
+                </div>
+                }
+                </div>
+
+                </div>
+            </div>
+
+            <!-- ======================================================== -->
+            <!-- TAB 2: RITIRI MATERIALE (DECISI DALL'UFFICIO -> LETTI DALL'AUTISTA) -->
+            <!-- ======================================================== -->
+            <div class="tab-pane fade" id="content-ritiri" role="tabpanel">
+                <div id="tourDeliveredBanner_ritiri">
+                    @if (isTourDelivered)
+                    {
+                        <div class="mobile-card p-4 text-center text-warning shadow-lg mt-4" style="border: 2px solid #f59e0b;">
+                            <i class="bi bi-shield-check display-3 mb-2"></i>
+                            <h3 class="fw-bold mb-2">Giro Completato</h3>
+                            <p class="text-white-50 small mb-0">Tutti i colli sono stati caricati. In attesa di convalida da parte dell'ufficio.</p>
+                        </div>
+                    }
+                </div>
+                
+                <div>
+                    <!-- BANNER RITIRI -->
+                <div class="mobile-card mobile-card-accent-amber p-3 mb-3 d-flex align-items-center gap-3">
+                    <div class="text-warning" style="font-size:2rem; line-height:1;">
+                        <i class="bi bi-arrow-down-left-square-fill"></i>
+                    </div>
+                    <div>
+                        <div class="fw-bold text-warning" style="font-size:1rem;">Ritiri dall'Ufficio</div>
+                        <div class="small text-white-50">Tocca <strong class="text-success">"Conferma Ritiro"</strong> quando carichi a bordo.</div>
+                    </div>
+                </div>
+
+                <!-- FILTRO RITIRI -->
+                <div class="d-flex gap-2 mb-3">
+                    <button type="button" class="btn btn-warning fw-bold py-2 flex-fill" id="btnFilterPendingPickups" onclick="filterPickupsDisplay('pending')" style="border-radius:12px;">
+                        ⏳ Da Fare (<span id="countPendingTab">@pendingPickupsCount</span>)
+                    </button>
+                    <button type="button" class="btn btn-outline-success fw-bold py-2 flex-fill" id="btnFilterCompletedPickups" onclick="filterPickupsDisplay('completed')" style="border-radius:12px;">
+                        ✅ Fatti (<span id="countCompletedTab">@completedPickupsCount</span>)
+                    </button>
+                </div>
+
+                <!-- LISTA DEI RITIRI PIANIFICATI DALL'UFFICIO -->
+                <div id="driverPickupsList">
+                    @if (Model.Pickups.Count == 0)
+                    {
+                        <div class="mobile-card p-4 text-center text-white-50" id="emptyPickupsMessage">
+                            <i class="bi bi-inbox display-5 d-block mb-2 text-secondary"></i>
+                            <h6 class="text-white">Nessun ritiro pianificato dall'ufficio</h6>
+                            <p class="small mb-0">Non ci sono materiali o resi assegnati per questo giro.</p>
+                        </div>
+                    }
+                    else
+                    {
+                        foreach (var p in Model.Pickups)
+                        {
+                            var isDone = p.IsCompleted;
+                            <div class="pickup-item-card @(isDone ? "completed pickup-completed-item" : "pickup-pending-item")" id="pickupCard_@p.Id" style="@(isDone ? "display:none;" : "")">
+                                <div class="d-flex justify-content-between align-items-start mb-2">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 mb-2">
+                                            <span class="badge @(isDone ? "bg-success" : "bg-warning text-dark") fw-bold font-mono fs-6">
+                                                @(isDone ? "✅ RITIRATO" : "⏳ DA RITIRARE")
+                                            </span>
+                                            <span class="badge bg-dark border border-secondary text-info font-mono fs-6">
+                                                @p.Reason
+                                            </span>
+                                            <span class="badge bg-dark border border-secondary text-white font-mono fs-6">
+                                                @p.Pieces pz
+                                            </span>
+                                        </div>
+                                        <h4 class="text-white fw-bold mb-1 fs-2">@p.Customer</h4>
+                                        @if (!string.IsNullOrEmpty(p.OrderCode))
+                                        {
+                                            <div class="text-white-50 font-mono fs-5">Rif. Ordine: @p.OrderCode</div>
+                                        }
+                                    </div>
+
+                                    @if (isDone)
+                                    {
+                                        <button type="button" class="btn btn-outline-secondary py-2 px-3 fs-5" onclick="undoPickupDriver(@p.Id)" title="Annulla conferma">
+                                            <i class="bi bi-arrow-counterclockwise"></i> Riapri
+                                        </button>
+                                    }
+                                </div>
+
+                                <!-- DESCRIZIONE MATERIALE -->
+                                <div class="p-3 rounded bg-dark bg-opacity-60 border border-secondary border-opacity-40 mb-3">
+                                    <div class="text-white-50 fw-bold fs-5 mb-1">Materiale da ritirare:</div>
+                                    <div class="text-white fw-semibold fs-3">
+                                        @(string.IsNullOrEmpty(p.ItemDescription) ? "Nessuna descrizione specificata" : p.ItemDescription)
+                                    </div>
+                                    @if (!string.IsNullOrEmpty(p.Barcode))
+                                    {
+                                        <div class="text-info font-mono mt-2 fs-5"><i class="bi bi-upc me-1"></i>Barcode: @p.Barcode</div>
+                                    }
+                                </div>
+
+                                <!-- ISTRUZIONI DELL'UFFICIO (MOLTO EVIDENTI) -->
+                                <div class="office-note-banner mb-4 p-3">
+                                    <div class="d-flex align-items-center gap-2 text-warning fw-bold fs-5 mb-2">
+                                        <i class="bi bi-pin-angle-fill display-6"></i>
+                                        <span class="text-uppercase">Istruzioni dall'Ufficio:</span>
+                                    </div>
+                                    <div class="text-white fw-bold fs-4">
+                                        @(string.IsNullOrEmpty(p.OfficeNotes) ? "Nessuna nota aggiuntiva dall'ufficio." : p.OfficeNotes)
+                                    </div>
+                                </div>
+
+                                <!-- PULSANTE AZIONE PRINCIPALE AUTISTA -->
+                                @if (!isDone)
+                                {
+                                    <button type="button" class="btn btn-success btn-touch-primary w-100 py-4 fs-2 fw-bolder shadow-lg rounded-4" id="btnConfirm_@p.Id" onclick="confirmPickupDriver(@p.Id)">
+                                        <i class="bi bi-check-circle-fill display-5"></i>CONFERMA RITIRO
+                                    </button>
+                                }
+                                else
+                                {
+                                    <div class="p-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-40 text-success text-center fw-bold fs-4">
+                                        <i class="bi bi-check2-circle me-1 display-6"></i>RITIRO REGISTRATO
+                                        <div class="text-white-50 mt-1" style="font-size:1rem;">Alle @(p.CompletedAt?.ToString("HH:mm") ?? "-") da @(p.CompletedBy ?? driverName)</div>
+                                    </div>
+                                }
+                            </div>
+                        }
+                    }
+                </div>
+
+                <!-- SEZIONE RITIRO EXTRA / IMPREVISTO (OPZIONALE) -->
+                <div class="mt-4 pt-3 border-top border-secondary border-opacity-30">
+                    <button class="btn btn-outline-warning w-100 py-2 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#collapseExtraPickup">
+                        <i class="bi bi-plus-circle me-2"></i>Segnala Ritiro Extra (Non Programmato dall'Ufficio)
+                    </button>
+
+                    <div class="collapse mt-3" id="collapseExtraPickup">
+                        <div class="mobile-card p-3">
+                            <h6 class="text-warning fw-bold mb-2">Nuovo Ritiro Imprevisto sul Posto</h6>
+                            <form id="formExtraPickup" onsubmit="handleSaveExtraPickup(event)">
+                                <div class="mb-2">
+                                    <label class="form-label text-white-50 small fw-bold mb-1">Cliente:</label>
+                                    <select id="extraPickupCustomerSelect" class="form-select form-select-sm bg-dark text-white border-secondary">
+                                        @foreach (var c in Model.Customers)
+                                        {
+                                            <option value="@c.Customer">@c.Customer</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-8">
+                                        <label class="form-label text-white-50 small fw-bold mb-1">Causale:</label>
+                                        <select id="extraPickupReason" class="form-select form-select-sm bg-dark text-white border-secondary">
+                                            <option value="Reso Non Conforme">Reso Non Conforme</option>
+                                            <option value="Riparazione Zanzariera">Riparazione Zanzariera</option>
+                                            <option value="Ritiro Bancali">Ritiro Bancali</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label text-white-50 small fw-bold mb-1">Pezzi:</label>
+                                        <input type="number" id="extraPickupPieces" class="form-control form-control-sm bg-dark text-white border-secondary text-center fw-bold" value="1" min="1" max="99" />
+                                    </div>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label text-white-50 small fw-bold mb-1">Descrizione Materiale:</label>
+                                    <input type="text" id="extraPickupDescription" class="form-control form-control-sm bg-dark text-white border-secondary" placeholder="Descrizione materiale ritirato..." required />
+                                </div>
+                                <button type="submit" class="btn btn-warning w-100 fw-bold py-2 shadow-sm" id="btnSaveExtraPickup">
+                                    <i class="bi bi-save me-1"></i>Registra Ritiro Extra
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+
+        </div>
+
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- OFFCANVAS: RIEPILOGO COMPLETO GIRO SPEDIZIONE -->
+    <!-- ======================================================== -->
+    <div class="offcanvas offcanvas-end bg-dark text-white border-secondary" tabindex="-1" id="tourOffcanvas">
+        <div class="offcanvas-header border-bottom border-secondary py-3">
+            <h5 class="offcanvas-title fw-bold text-info"><i class="bi bi-truck me-2"></i>Giro @tourCode</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+        </div>
+        <div class="offcanvas-body p-3">
+            <!-- Barra Avanzamento Totale Giro -->
+            <div class="mb-4 p-3 bg-secondary bg-opacity-10 rounded border border-secondary border-opacity-50">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small text-white-50">Avanzamento Camion:</span>
+                    <span class="fw-bold text-info font-mono" id="offcanvasPercent">@Model.OverallPercent%</span>
+                </div>
+                <div class="progress" style="height: 10px;">
+                    <div class="progress-bar bg-info" id="offcanvasBar" role="progressbar" style="width: @Model.OverallPercent%"></div>
+                </div>
+                <div class="d-flex justify-content-between small text-white-50 mt-1">
+                    <span id="offcanvasCounts">@Model.LoadedColli di @Model.TotalColli colli</span>
+                    <span>@Model.CompletedCustomers/@Model.TotalCustomers clienti</span>
+                </div>
+            </div>
+
+            <!-- Lista Clienti del Giro in Ordine di Sequenza -->
+            <h6 class="small text-uppercase text-white-50 fw-bold mb-2">Sequenza di Carico Assegnata</h6>
+            <div class="list-group list-group-flush" id="offcanvasCustomerList">
+                @foreach (var c in Model.Customers)
+                {
+                    var isDone = c.IsComplete;
+                    var badgeClass = isDone ? "bg-success" : (c.LoadedItems > 0 ? "bg-warning text-dark" : "bg-secondary text-white-50");
+                    var badgeText = isDone ? "COMPLETO (S)" : (c.LoadedItems > 0 ? $"In Corso ({c.LoadedItems}/{c.TotalItems})" : $"Da Fare (0/{c.TotalItems})");
+
+                    <div class="list-group-item bg-dark text-white border-secondary px-2 py-3">
+                        <div class="d-flex justify-content-between align-items-start mb-1">
+                            <div>
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="badge @(c.SequenceOrder == 1 ? "bg-primary" : "bg-secondary") me-1">#@c.SequenceOrder</span>
+                                    <span class="fw-bold fs-6">@c.Customer</span>
+                                    @if (c.IsPartial)
+                                    {
+                                        <span class="badge bg-warning text-dark font-mono ms-1" style="font-size:0.62rem;">PARZIALE (@c.IncludedItemsCount/@c.TotalOrderItemsCount)</span>
+                                    }
+                                    @if (c.TotalAccessoriesCount > 0)
+                                    {
+                                        <span class="badge bg-info bg-opacity-25 text-info border border-info border-opacity-30 font-mono ms-1" style="font-size:0.62rem;" title="Accessori da consegnare">
+                                            <i class="bi bi-tools me-1"></i>@c.IncludedAccessoriesCount/@c.TotalAccessoriesCount Acc.
+                                        </span>
+                                    }
+                                </div>
+                                <div class="small text-white-50 text-truncate" style="max-width: 200px;"><i class="bi bi-geo-alt me-1"></i>@c.Destination</div>
+                                @if (!string.IsNullOrEmpty(c.Notes))
+                                {
+                                    <div class="small text-warning mt-1"><i class="bi bi-pin-angle-fill me-1"></i>@c.Notes</div>
+                                }
+                            </div>
+                            <span class="badge @badgeClass">@badgeText</span>
+                        </div>
+                        <div class="progress mt-2" style="height: 4px;">
+                            <div class="progress-bar @(isDone ? "bg-success" : "bg-warning")" style="width: @c.ProgressPercent%"></div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- MODAL POPUP: CONFERMA GIRO / CONSEGNA (AUTISTA) -->
+    <!-- ======================================================== -->
+    <div class="modal fade" id="modalConfirmTourDelivery" tabindex="-1" aria-labelledby="modalConfirmTourDeliveryLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content bg-dark text-white border-2 border-success shadow-lg" style="border-radius: 20px;">
+                <div class="modal-header border-secondary py-3" style="background: rgba(16, 185, 129, 0.15);">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fs-4">🚚</span>
+                        <h5 class="modal-title fw-bold text-success mb-0" id="modalConfirmTourDeliveryLabel">
+                            Conferma Giro / Consegna
+                        </h5>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4 text-center">
+                    <div class="display-3 mb-3 text-success">
+                        <i class="bi bi-check-circle-fill"></i>
+                    </div>
+                    <h4 class="fw-bold text-white mb-2">Distinta Completamente Sparata!</h4>
+                    <p class="text-white-50 fs-6 mb-3">
+                        Tutti i colli previsti per la distinta <strong class="text-info font-mono">@tourCode</strong> sono stati caricati a bordo del furgone.
+                    </p>
+
+                    <div class="p-3 rounded-3 mb-3 text-start" style="background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(16, 185, 129, 0.3);">
+                        <div class="d-flex align-items-center gap-2 text-warning fw-bold small mb-1">
+                            <i class="bi bi-info-circle-fill"></i>
+                            <span>COSA SUCCEDE DOPO LA CONFERMA:</span>
+                        </div>
+                        <ul class="text-white-50 small mb-0 ps-3">
+                            <li>Gli ordini del giro passeranno a stato <strong>CONSEGNATO (S)</strong>.</li>
+                            <li>L'ufficio vedrà solo gli ordini ancora da consegnare nelle prossime scelte OPR.</li>
+                            <li>In futuro non verranno più proposti ordini già consegnati.</li>
+                        </ul>
+                    </div>
+
+                    <div class="mb-3 text-start">
+                        <label class="form-label small text-white-50 fw-semibold">Note Consegna / Autista (Opzionale):</label>
+                        <input type="text" id="confirmTourNotes" class="form-control bg-dark text-white border-secondary" placeholder="Es. Carico regolare, partenza furgone...">
+                    </div>
+                </div>
+                <div class="modal-footer border-secondary justify-content-between p-3">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                        <i class="bi bi-x-lg me-1"></i>Chiudi / Più Tardi
+                    </button>
+                    <button type="button" class="btn btn-success fw-bold px-4 py-2 shadow" onclick="submitConfirmTourDelivery()" id="btnSubmitConfirmTour">
+                        <i class="bi bi-check-circle-fill me-1"></i> Conferma Giro / Consegna
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT & SINTETIZZATORE AUDIO -->
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        var tourCode = '@tourCode';
+        var driverName = '@driverName';
+        var tourDeliveryConfirmed = @(ViewBag.IsTourDelivered == true ? "true" : "false");
+        var lastScannedBarcode = '';
+        var audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSuccessBeep() {
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.15);
+            } catch(e) {}
+        }
+
+        function playWarningBeep() {
+            try {
+                initAudio();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.25);
+            } catch(e) {}
+        }
+
+        function playCompleteFanfare() {
+            try {
+                initAudio();
+                const notes = [523.25, 659.25, 783.99, 1046.50];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.value = freq;
+                    gain.gain.setValueAtTime(0.25, audioCtx.currentTime + (idx * 0.1));
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + (idx * 0.1) + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(audioCtx.currentTime + (idx * 0.1));
+                    osc.stop(audioCtx.currentTime + (idx * 0.1) + 0.25);
+                });
+            } catch(e) {}
+        }
+
+        function handleManualScan(e) {
+            e.preventDefault();
+            const input = document.getElementById('barcodeInput');
+            const code = input.value.trim();
+            if (code) {
+                processBarcode(code);
+                input.value = '';
+            }
+        }
+
+        function testScan(code) {
+            document.getElementById('barcodeInput').value = code;
+            processBarcode(code);
+        }
+
+        function processBarcode(barcode) {
+            initAudio();
+            lastScannedBarcode = barcode;
+
+            fetch('@Url.Action("ScanBarcode", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    barcode: barcode,
+                    driverName: driverName,
+                    tourCode: tourCode
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    playWarningBeep();
+                    showErrorAlert(data.message);
+                    return;
+                }
+
+                if (data.isDuplicate) {
+                    playWarningBeep();
+                } else if (data.customerProgress.isComplete) {
+                    playCompleteFanfare();
+                } else {
+                    playSuccessBeep();
+                }
+
+                // Aggiorna in tempo reale il data-loaded nel DOM senza aspettare il polling
+                if (data.scannedItem && data.scannedItem.barcode) {
+                    const row = document.querySelector(`.tour-item-row[data-barcode="${data.scannedItem.barcode}"]`);
+                    if (row) row.setAttribute('data-loaded', 'true');
+                }
+
+                renderScanResult(data);
+                updateTourStats(data.tourProgress);
+            })
+            .catch(err => {
+                console.error(err);
+                showErrorAlert("Errore App (JS/Net): " + (err.message || err));
+            });
+        }
+
+        function renderScanResult(data) {
+            const container = document.getElementById('scanResultContainer');
+            const c = data.customerProgress;
+            const item = data.scannedItem;
+            const seq = data.sequenceOrder || c.sequenceOrder || 1;
+            const noteText = data.notes || c.notes;
+
+            let missingHtml = '';
+            if (c.missingItems && c.missingItems.length > 0) {
+                missingHtml = `
+                    <div class="p-3 rounded mb-3" style="background-color: rgba(244, 63, 94, 0.12); border: 1.5px solid #f43f5e;">
+                        <div class="d-flex align-items-center gap-2 text-danger fw-bold fs-4 mb-3">
+                            <i class="bi bi-exclamation-triangle-fill display-6"></i>
+                            <span>MANCANO ANCORA ${c.remaining} COLLI PER QUESTO CLIENTE:</span>
+                        </div>
+                        <div class="missing-items-list">
+                            ${c.missingItems.map(m => `
+                                <div class="missing-collo-item d-flex justify-content-between align-items-center p-3 mb-2">
+                                    <div>
+                                        <div class="fw-bold text-white fs-3">
+                                            <span class="badge bg-danger me-2 fs-5">DA CARICARE</span>
+                                            ${escapeHtml(m.description)}
+                                        </div>
+                                        <div class="text-white-50 mt-2 font-mono fs-5">
+                                            ${m.dimensions ? `<i class="bi bi-arrows-fullscreen me-1"></i>${m.dimensions} | ` : ''}
+                                            <i class="bi bi-upc me-1"></i>Barcode: <strong class="text-warning">${m.barcode}</strong>
+                                        </div>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-warning ms-2 px-4 py-3" onclick="testScan('${m.barcode}')" title="Carica questo">
+                                        <i class="bi bi-check-lg display-6"></i>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            let celebrationHtml = '';
+            if (c.isComplete) {
+                celebrationHtml = `
+                    <div class="p-5 rounded mb-4 text-center shadow-lg" style="background: linear-gradient(135deg, rgba(16, 185, 129, 0.25), rgba(5, 150, 105, 0.15)); border: 3px solid #10b981;">
+                        <div class="display-1 mb-3">🎉</div>
+                        <h2 class="text-success fw-bold mb-3 display-6">CLIENTE COMPLETATO AL 100%!</h2>
+                        <p class="fs-4 text-white mb-0">Tutti i <strong>${c.total} colli ${c.isPartial ? 'autorizzati' : ''}</strong> previsti per <strong class="text-info">${escapeHtml(data.customer)}</strong> sono a bordo.</p>
+                        <div class="badge bg-success fs-3 mt-4 px-4 py-3 rounded-pill shadow">PRONTO PER LO SCARICO</div>
+                    </div>
+                `;
+            }
+
+            let loadedHtml = '';
+            if (c.loadedItems && c.loadedItems.length > 0) {
+                loadedHtml = `
+                    <div class="mt-4">
+                        <div class="text-white-50 fw-bold text-uppercase mb-3 fs-5">
+                            <i class="bi bi-check2-circle text-success me-1"></i>Colli a bordo furgone (${c.loadedItems.length}):
+                        </div>
+                        <div class="loaded-items-list">
+                            ${c.loadedItems.map(l => `
+                                <div class="loaded-collo-item d-flex justify-content-between align-items-center p-3 mb-2">
+                                    <div>
+                                        <span class="text-success fw-bold me-2 fs-3"><i class="bi bi-check-circle-fill"></i></span>
+                                        <span class="text-white fs-4">${escapeHtml(l.description)}</span>
+                                        ${l.dimensions ? `<span class="text-white-50 ms-2 fs-5">(${l.dimensions})</span>` : ''}
+                                        <span class="badge bg-dark border border-secondary font-mono ms-3 fs-5">${l.barcode}</span>
+                                    </div>
+                                    <button type="button" class="btn btn-link text-danger p-2 ms-2 text-decoration-none" onclick="undoScan('${l.barcode}')" title="Annulla carico">
+                                        <i class="bi bi-x-circle display-6"></i>
+                                    </button>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // NOTA DALL'UFFICIO ALTA VISIBILITÀ
+            let officeNoteHtml = '';
+            if (noteText) {
+                officeNoteHtml = `
+                    <div class="office-note-banner mb-4 p-4 shadow-sm">
+                        <div class="d-flex align-items-center gap-2 text-warning fw-bold fs-4 mb-2">
+                            <i class="bi bi-pin-angle-fill display-6"></i>
+                            <span class="text-uppercase">Istruzioni Consegna:</span>
+                        </div>
+                        <div class="display-6 text-white fw-bold">
+                            ${escapeHtml(noteText)}
+                        </div>
+                    </div>
+                `;
+            }
+
+            // BANNER CONSEGNA PARZIALE DISPOSTA DALL'UFFICIO
+            let partialBannerHtml = '';
+            if (c.isPartial) {
+                partialBannerHtml = `
+                    <div class="p-3 rounded mb-3" style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.08)); border: 1.5px solid #f59e0b;">
+                        <div class="d-flex align-items-center justify-content-between mb-1">
+                            <div class="d-flex align-items-center gap-2 text-warning fw-bold small text-uppercase">
+                                <i class="bi bi-pie-chart-fill fs-5"></i>
+                                <span>Consegna Parziale Disposta dall'Ufficio</span>
+                            </div>
+                            <span class="badge bg-warning text-dark font-mono fs-6">${c.total}/${c.totalOrderColli || c.total} COLLI</span>
+                        </div>
+                        <div class="text-white small">
+                            L'ufficio ha autorizzato solo <strong>${c.total} colli</strong> per questa spedizione. I rimanenti <strong>${(c.totalOrderColli || c.total) - c.total} colli</strong> restano a terra / rimandati.
+                        </div>
+                    </div>
+                `;
+            }
+
+            // ACCESSORI E FERRAMENTA PER IL CLIENTE
+            let accessoriesHtml = '';
+            if (c.accessories && c.accessories.length > 0) {
+                const includedAcc = c.accessories.filter(a => a.isIncluded);
+                const excludedAcc = c.accessories.filter(a => !a.isIncluded);
+                accessoriesHtml = `
+                    <div class="mt-3 p-3 rounded" style="background: rgba(14, 165, 233, 0.08); border: 1.5px solid rgba(56, 189, 248, 0.35);">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <div class="text-info fw-bold small text-uppercase d-flex align-items-center gap-2">
+                                <i class="bi bi-tools fs-5"></i>
+                                <span>Accessori & Ferramenta (${includedAcc.length} Inclusi, ${excludedAcc.length} Rimandati)</span>
+                            </div>
+                        </div>
+                        <div class="d-flex flex-column gap-2">
+                            ${c.accessories.map(a => `
+                                <div class="p-2 rounded ${a.isIncluded ? 'bg-dark bg-opacity-80 border border-info border-opacity-30' : 'bg-secondary bg-opacity-10 border border-secondary border-opacity-20 opacity-60'} d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge ${a.isIncluded ? 'bg-success' : 'bg-secondary'}">${a.isIncluded ? 'DA CONSEGNARE' : 'RIMANDATO'}</span>
+                                            <strong class="${a.isIncluded ? 'text-white' : 'text-white-50 text-decoration-line-through'}">${escapeHtml(a.description)}</strong>
+                                        </div>
+                                        <div class="small text-white-50 mt-1 font-mono">
+                                            Cod: <span class="text-warning">${escapeHtml(a.code)}</span> | Q.tà: <strong class="text-info">${a.quantity} ${escapeHtml(a.unit)}</strong>
+                                            ${a.notes ? ` | <span class="text-warning">${escapeHtml(a.notes)}</span>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = `
+                <div class="mobile-card p-3 shadow-lg">
+                    <div class="d-flex justify-content-between align-items-start border-bottom border-secondary border-opacity-30 pb-3 mb-3">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="badge ${seq === 1 ? 'bg-primary' : 'bg-info text-dark'} fs-6 px-2 py-1 font-mono">
+                                    <i class="bi bi-sort-numeric-down me-1"></i>CARICO #${seq}
+                                </span>
+                                ${seq === 1 ? '<span class="badge bg-primary bg-opacity-25 text-info border border-info" style="font-size:0.75rem;">Fondo Furgone (1° da caricare)</span>' : ''}
+                            </div>
+                            <h2 class="h4 text-white fw-bold mb-1">${escapeHtml(data.customer)}</h2>
+                            <div class="text-white-50 small"><i class="bi bi-geo-alt me-1 text-danger"></i>${escapeHtml(data.destination || 'Sede cliente')}</div>
+                        </div>
+                        <div class="text-end">
+                            <div class="fs-4 fw-bold font-mono ${c.isComplete ? 'text-success' : 'text-warning'}">
+                                ${c.loaded}/${c.total}
+                            </div>
+                            <div class="small text-white-50">${c.isPartial ? 'colli autorizzati' : 'colli a bordo'}</div>
+                            ${c.isPartial ? `<span class="badge bg-warning text-dark font-mono mt-1" style="font-size:0.65rem;">PARZIALE (${c.total}/${c.totalOrderColli})</span>` : ''}
+                        </div>
+                    </div>
+
+                    ${officeNoteHtml}
+                    ${partialBannerHtml}
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small text-white-50 mb-1">
+                            <span>Avanzamento cliente:</span>
+                            <strong class="${c.isComplete ? 'text-success' : 'text-info'} font-mono">${c.percent}%</strong>
+                        </div>
+                        <div class="progress" style="height: 12px; background-color: rgba(255,255,255,0.1);">
+                            <div class="progress-bar ${c.isComplete ? 'bg-success' : 'bg-info progress-bar-striped progress-bar-animated'}" style="width: ${c.percent}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="p-2 mb-3 rounded bg-dark bg-opacity-70 border border-secondary border-opacity-40 d-flex align-items-center justify-content-between">
+                        <div>
+                            <div class="small text-white-50">Ultimo collo sparato:</div>
+                            <strong class="text-info">${escapeHtml(item.description)}</strong>
+                            <span class="badge bg-dark border border-secondary font-mono ms-2">${item.barcode}</span>
+                        </div>
+                        <span class="badge ${data.isDuplicate ? 'bg-warning text-dark' : 'bg-success'}">
+                            ${data.isDuplicate ? 'GIÀ A BORDO' : 'CARICATO ORA'}
+                        </span>
+                    </div>
+
+                    ${celebrationHtml}
+                    ${missingHtml}
+                    ${accessoriesHtml}
+                    ${loadedHtml}
+                </div>
+            `;
+        }
+
+        function showErrorAlert(msg) {
+            const container = document.getElementById('scanResultContainer');
+            const alertDiv = document.createElement('div');
+            alertDiv.className = 'alert alert-danger alert-dismissible fade show shadow my-2';
+            alertDiv.innerHTML = `
+                <i class="bi bi-x-octagon-fill me-2 fs-5"></i>
+                <strong>Attenzione:</strong> ${escapeHtml(msg)}
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="alert"></button>
+            `;
+            container.prepend(alertDiv);
+            setTimeout(() => { alertDiv.remove(); }, 6000);
+        }
+
+        function updateTourStats(t) {
+            document.getElementById('badgeDeliveryCount').innerText = `${t.loaded}/${t.total}`;
+            document.getElementById('offcanvasPercent').innerText = `${t.percent}%`;
+            document.getElementById('offcanvasBar').style.width = `${t.percent}%`;
+            document.getElementById('offcanvasCounts').innerText = `${t.loaded} di ${t.total} colli`;
+
+            // Quando l'autista ha caricato tutti i colli del giro e non ha ancora confermato, apri la box di conferma
+            if (t.loaded >= t.total && t.total > 0 && !tourDeliveryConfirmed) {
+                setTimeout(() => {
+                    openConfirmTourDeliveryModal();
+                }, 1200);
+            }
+        }
+
+        function openConfirmTourDeliveryModal() {
+            // Controlla se ci sono colli non ancora sparati
+            const missingItems = [];
+            document.querySelectorAll('.tour-item-row[data-loaded="false"]').forEach(row => {
+                missingItems.push({
+                    customer: row.getAttribute('data-customer'),
+                    barcode: row.getAttribute('data-barcode')
+                });
+            });
+
+            if (missingItems.length > 0) {
+                const first = missingItems[0];
+                const msg = `ATTENZIONE!\nManca una lettura al collo ${first.barcode} del cliente ${first.customer}.\n\nCi sono in totale ${missingItems.length} colli mancanti.\nSei sicuro di voler CHIUDERE IL GIRO ugualmente?`;
+                if (!confirm(msg)) {
+                    return; // Annulla
+                }
+            }
+
+            const modalEl = document.getElementById('modalConfirmTourDelivery');
+            if (!modalEl) return;
+            const modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+            modal.show();
+        }
+
+        function submitConfirmTourDelivery() {
+            const btn = document.getElementById('btnSubmitConfirmTour');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Salvataggio...';
+            }
+
+            const notes = document.getElementById('confirmTourNotes')?.value || '';
+
+            fetch('@Url.Action("ConfirmTourDelivery", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    tourCode: tourCode,
+                    deliveryDate: typeof deliveryDate !== 'undefined' ? deliveryDate : null,
+                    driverName: driverName,
+                    notes: notes
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    tourDeliveryConfirmed = true;
+                    const modalEl = document.getElementById('modalConfirmTourDelivery');
+                    if (modalEl) {
+                        const modal = bootstrap.Modal.getInstance(modalEl);
+                        if (modal) modal.hide();
+                    }
+
+                    // Aggiorna pulsante nell'header fisso
+                    const headerBtn = document.getElementById('btnHeaderConfirmDelivery');
+                    if (headerBtn) {
+                        headerBtn.outerHTML = '<span class="badge bg-success fw-bold px-3 py-2 d-flex align-items-center gap-1" style="border-radius:20px; font-size:0.8rem;" id="badgeHeaderDelivered"><i class="bi bi-check-circle-fill"></i> CONSEGNATO</span>';
+                    }
+
+                    playCompleteFanfare();
+
+                    // Mostra la schermata "Giro in Viaggio" al posto dello scanner
+                    showTourInProgressView();
+                } else {
+                    alert('Errore: ' + data.message);
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Conferma Giro / Consegna';
+                    }
+                }
+            })
+            .catch(err => {
+                alert('Errore di comunicazione: ' + err);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-check-circle-fill me-1"></i> Conferma Giro / Consegna';
+                }
+            });
+        }
+
+        // Mostra la schermata di viaggio dopo conferma carico completo
+        function showTourInProgressView() {
+            // Raccogli i clienti dal DOM della lista fermate
+            const customerCards = document.querySelectorAll('#summaryCustomerList > div');
+
+            // Nascondi lo scanner e la sezione fermate precedente
+            const laserBox = document.querySelector('.laser-box');
+            const scanResult = document.getElementById('scanResultContainer');
+            if (laserBox) laserBox.style.display = 'none';
+            if (scanResult) scanResult.style.display = 'none';
+
+            // Costruisci la sezione "Giro in Viaggio"
+            const consegneTab = document.getElementById('content-consegne');
+
+            // Raccogliamo i dati dei clienti dall'offcanvas (lista ordinata)
+            const offcanvasItems = document.querySelectorAll('#offcanvasCustomerList .list-group-item');
+
+            let stopsHtml = '';
+            offcanvasItems.forEach((item, idx) => {
+                const namEl = item.querySelector('.fw-bold.fs-6');
+                const destEl = item.querySelector('.text-white-50.text-truncate');
+                const noteEl = item.querySelector('.text-warning');
+                const seqBadge = item.querySelector('span.badge.me-1');
+                const name = namEl ? namEl.textContent.trim() : `Cliente ${idx+1}`;
+                const dest = destEl ? destEl.textContent.trim() : '';
+                const note = noteEl ? noteEl.textContent.trim() : '';
+                const seq = seqBadge ? seqBadge.textContent.trim() : `#${idx+1}`;
+
+                stopsHtml += `
+                    <div class="mobile-card p-3 d-flex align-items-center gap-3" style="border-radius:14px;">
+                        <div class="d-flex align-items-center justify-content-center rounded-circle bg-info bg-opacity-15 fw-bold font-mono text-info" style="width:44px;height:44px;min-width:44px;font-size:1.1rem;">
+                            ${idx+1}
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="fw-bold text-white" style="font-size:1rem;">${escapeHtml(name)}</div>
+                            ${dest ? `<div class="small text-white-50 mt-1"><i class="bi bi-geo-alt text-danger me-1"></i>${escapeHtml(dest)}</div>` : ''}
+                            ${note ? `<div class="mt-1 px-2 py-1 rounded" style="background:rgba(245,158,11,0.12);border-left:3px solid #f59e0b;font-size:0.78rem;"><i class="bi bi-pin-angle-fill text-warning me-1"></i><span class="text-warning fw-semibold">${escapeHtml(note)}</span></div>` : ''}
+                        </div>
+                        <i class="bi bi-circle text-white-50" style="font-size:1.1rem;" id="stopCheck_${idx}"></i>
+                    </div>
+                `;
+            });
+
+            const inProgressHtml = `
+                <div id="tourInProgressView">
+                    <!-- Banner Carico Completato -->
+                    <div class="p-4 rounded-4 text-center mb-4 shadow-lg" style="background:linear-gradient(135deg,rgba(16,185,129,0.25),rgba(5,150,105,0.15));border:2px solid #10b981;">
+                        <div style="font-size:3rem;" class="mb-2">🚚💨</div>
+                        <h3 class="fw-bold text-success mb-1">Carico Completato!</h3>
+                        <p class="text-white-50 mb-0">Furgone pronto. Buon viaggio, ${escapeHtml(driverName)}!</p>
+                    </div>
+
+                    <!-- Clienti da Scaricare -->
+                    <div class="d-flex align-items-center justify-content-between mb-3 px-1">
+                        <span class="fw-bold text-info"><i class="bi bi-map me-2"></i>Fermate da Fare</span>
+                        <span class="badge bg-info text-dark fw-bold">${offcanvasItems.length} clienti</span>
+                    </div>
+                    <div class="d-flex flex-column gap-2" id="inProgressStopsList">
+                        ${stopsHtml}
+                    </div>
+
+                    <!-- Pulsante per tornare a scansione se servono correzioni -->
+                    <div class="mt-4 pt-3 border-top border-secondary border-opacity-25 text-center">
+                        <button type="button" class="btn btn-outline-secondary px-4 py-2" onclick="showScannerView()" style="border-radius:12px;font-size:0.85rem;">
+                            <i class="bi bi-upc-scan me-2"></i>Torna allo Scanner
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Inserisci la vista prima della lista fermate
+            const summaryDiv = document.querySelector('#summaryCustomerList')?.parentElement?.parentElement;
+            if (summaryDiv) {
+                summaryDiv.insertAdjacentHTML('beforebegin', inProgressHtml);
+                // Nascondi anche la lista fermate originale
+                if (summaryDiv) summaryDiv.style.display = 'none';
+            } else {
+                // Fallback: inserisci in cima al tab
+                consegneTab.insertAdjacentHTML('afterbegin', inProgressHtml);
+            }
+        }
+
+        function showScannerView() {
+            const laserBox = document.querySelector('.laser-box');
+            const scanResult = document.getElementById('scanResultContainer');
+            const progressView = document.getElementById('tourInProgressView');
+            const summaryDiv = document.querySelector('#summaryCustomerList')?.parentElement?.parentElement;
+            if (laserBox) laserBox.style.display = '';
+            if (scanResult) scanResult.style.display = '';
+            if (progressView) progressView.remove();
+            if (summaryDiv) summaryDiv.style.display = '';
+        }
+
+        // Variabile per il tipo di visualizzazione calendario
+        var calendarView = 'future'; // 'future' o 'past'
+
+        function switchCalView(view) {
+            calendarView = view;
+            const btnFuture = document.getElementById('btnCalFuture');
+            const btnPast = document.getElementById('btnCalPast');
+            const label = document.getElementById('calViewLabel');
+            if (view === 'future') {
+                btnFuture.className = 'btn btn-primary fw-bold py-2 flex-fill';
+                btnPast.className = 'btn btn-outline-secondary fw-bold py-2 flex-fill';
+                if (label) label.innerHTML = '<i class="bi bi-calendar-plus me-1"></i>Prossimi Giri Pianificati';
+                // Carica giri futuri dal server
+                fetchFutureToursCalendar();
+            } else {
+                btnFuture.className = 'btn btn-outline-primary fw-bold py-2 flex-fill';
+                btnPast.className = 'btn btn-warning text-dark fw-bold py-2 flex-fill';
+                if (label) label.innerHTML = '<i class="bi bi-clock-history me-1"></i>Storico Consegne';
+                const dateInput = document.getElementById('driverArchiveDateInput');
+                fetchDriverDayArchive(dateInput ? dateInput.value : '@deliveryDate');
+            }
+        }
+
+        function fetchFutureToursCalendar() {
+            const container = document.getElementById('driverArchiveCardsContainer');
+            container.innerHTML = `<div class="mobile-card p-4 text-center text-white-50"><div class="spinner-border spinner-border-sm text-info mb-2"></div><div>Caricamento giri futuri...</div></div>`;
+
+            fetch('@Url.Action("GetFutureToursForDriver", "Shipping")?tourCode=' + encodeURIComponent(tourCode))
+            .then(res => res.json())
+            .then(tours => {
+                if (!tours || tours.length === 0) {
+                    container.innerHTML = `
+                        <div class="mobile-card p-5 text-center">
+                            <i class="bi bi-calendar-x display-4 text-white-50 d-block mb-3"></i>
+                            <h5 class="text-white fw-bold">Nessun giro futuro pianificato</h5>
+                            <p class="text-white-50 small mb-0">L'ufficio non ha ancora programmato nuovi giri per <strong>${escapeHtml(tourCode)}</strong>.</p>
+                        </div>`;
+                    return;
+                }
+
+                let html = `<div class="d-flex flex-column gap-3">`;
+                tours.forEach(t => {
+                    const dateStr = t.deliveryDate ? new Date(t.deliveryDate).toLocaleDateString('it-IT', {weekday:'long',day:'2-digit',month:'long'}) : '—';
+                    const isToday = t.isToday || false;
+                    const isTomorrow = t.isTomorrow || false;
+                    const label = isToday ? '<span class="badge bg-warning text-dark ms-2">OGGI</span>' :
+                                  isTomorrow ? '<span class="badge bg-info text-dark ms-2">DOMANI</span>' : '';
+                    html += `
+                        <div class="mobile-card p-3">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="d-flex align-items-center justify-content-center rounded-circle" style="width:48px;height:48px;min-width:48px;background:rgba(56,189,248,0.15);border:1.5px solid rgba(56,189,248,0.3);">
+                                    <i class="bi bi-calendar3 text-info fs-4"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="fw-bold text-white d-flex align-items-center flex-wrap gap-1" style="font-size:0.95rem;">
+                                        ${escapeHtml(dateStr)} ${label}
+                                    </div>
+                                    <div class="small text-white-50 mt-1">
+                                        Giro <strong class="text-info">${escapeHtml(t.tourCode)}</strong> &bull; ${t.customerCount || '?'} clienti &bull; ${t.totalColli || '?'} colli
+                                    </div>
+                                    ${t.notes ? `<div class="mt-1 small text-warning"><i class="bi bi-pin-angle-fill me-1"></i>${escapeHtml(t.notes)}</div>` : ''}
+                                </div>
+                                <div class="text-end">
+                                    <span class="badge ${t.status === 'confirmed' ? 'bg-success' : 'bg-secondary'} fw-bold">${t.status === 'confirmed' ? 'Confermato' : 'Pianificato'}</span>
+                                </div>
+                            </div>
+                            ${t.customers && t.customers.length > 0 ? `
+                                <div class="mt-2 pt-2 border-top border-secondary border-opacity-20">
+                                    <div class="d-flex flex-wrap gap-1">
+                                        ${t.customers.map((c,i) => `<span class="badge bg-dark border border-secondary text-white-50" style="font-size:0.7rem;">${i+1}. ${escapeHtml(c)}</span>`).join('')}
+                                    </div>
+                                </div>` : ''}
+                        </div>
+                    `;
+                });
+                html += `</div>`;
+                container.innerHTML = html;
+            })
+            .catch(() => {
+                container.innerHTML = `<div class="mobile-card p-4 text-center text-white-50"><i class="bi bi-wifi-off text-danger mb-2 d-block fs-2"></i>Errore di connessione</div>`;
+            });
+        }
+
+        function undoScan(barcode) {
+            if (!confirm(`Vuoi davvero annullare il carico del collo ${barcode}?`)) return;
+            fetch('@Url.Action("UndoScan", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ barcode: barcode, tourCode: tourCode })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    showErrorAlert(data.message);
+                }
+            });
+        }
+
+        function resetTour() {
+            if (!confirm("Sei sicuro di voler azzerare tutte le scansioni di questo giro per eseguire un nuovo test?")) return;
+            fetch('@Url.Action("ResetTour", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ tourCode: tourCode })
+            })
+            .then(res => res.json())
+            .then(data => {
+                location.reload();
+            });
+        }
+
+        // FOTOCAMERA SCANNER LIVE
+        var html5QrCode = null;
+        var isScannerRunning = false;
+
+        async function toggleCameraScanner() {
+            const wrapper = document.getElementById('cameraScannerWrapper');
+            const btnText = document.getElementById('camBtnText');
+
+            if (isScannerRunning) {
+                await stopCamera();
+                return;
+            }
+
+            if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+                const httpsUrl = 'https://' + location.hostname + ':7210' + location.pathname + location.search;
+                if (confirm("Per la lettura continua con fotocamera (tipo pistola laser), il telefono richiede HTTPS.\n\nPassare alla modalità HTTPS adesso?")) {
+                    location.href = httpsUrl;
+                    return;
+                }
+            }
+
+            try {
+                wrapper.style.display = 'block';
+                btnText.innerText = 'Chiudi Mirino';
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader");
+                }
+                const config = { 
+                    fps: 15, 
+                    qrbox: { width: 280, height: 160 },
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true } 
+                };
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    (decodedText) => {
+                        stopCamera();
+                        processBarcode(decodedText);
+                    },
+                    (errorMessage) => {}
+                );
+                isScannerRunning = true;
+            } catch (err) {
+                console.warn("Live stream non riuscito:", err);
+                wrapper.style.display = 'none';
+                btnText.innerText = 'Fotocamera';
+                alert("Errore accesso fotocamera: " + err);
+            }
+        }
+
+        async function stopCamera() {
+            if (html5QrCode && isScannerRunning) {
+                try {
+                    await html5QrCode.stop();
+                } catch(e) {}
+                isScannerRunning = false;
+            }
+            document.getElementById('cameraScannerWrapper').style.display = 'none';
+            document.getElementById('camBtnText').innerText = 'Fotocamera';
+        }
+
+        // ==========================================
+        // GESTIONE RITIRI: CONFERMA AUTISTA & FILTRI
+        // ==========================================
+        function filterPickupsDisplay(filter) {
+            const btnPending = document.getElementById('btnFilterPendingPickups');
+            const btnCompleted = document.getElementById('btnFilterCompletedPickups');
+            const pendingItems = document.querySelectorAll('.pickup-pending-item');
+            const completedItems = document.querySelectorAll('.pickup-completed-item');
+
+            if (filter === 'pending') {
+                btnPending.className = 'btn btn-warning active fw-bold py-2';
+                btnCompleted.className = 'btn btn-outline-success fw-bold py-2';
+                pendingItems.forEach(el => el.style.display = 'block');
+                completedItems.forEach(el => el.style.display = 'none');
+            } else {
+                btnPending.className = 'btn btn-outline-warning fw-bold py-2';
+                btnCompleted.className = 'btn btn-success active fw-bold py-2';
+                pendingItems.forEach(el => el.style.display = 'none');
+                completedItems.forEach(el => el.style.display = 'block');
+            }
+        }
+
+        function confirmPickupDriver(pickupId) {
+            initAudio();
+            const btn = document.getElementById('btnConfirm_' + pickupId);
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Registrazione a bordo...';
+            }
+
+            fetch('@Url.Action("ConfirmPickup", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    id: pickupId,
+                    driverName: driverName
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    playSuccessBeep();
+                    if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+                    alert("✅ Ritiro registrato ed eseguito a bordo furgone!");
+                    location.reload();
+                } else {
+                    playWarningBeep();
+                    alert("Errore conferma: " + data.message);
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="bi bi-check-circle-fill fs-4"></i>CONFERMA RITIRO EFFETTUATO';
+                    }
+                }
+            })
+            .catch(err => {
+                alert("Errore di rete: " + err);
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="bi bi-check-circle-fill fs-4"></i>CONFERMA RITIRO EFFETTUATO';
+                }
+            });
+        }
+
+        function undoPickupDriver(pickupId) {
+            if (!confirm("Vuoi riaprire questo ritiro e rimetterlo tra quelli 'Da Ritirare'?")) return;
+            fetch('@Url.Action("UndoPickup", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({ id: pickupId })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                }
+            });
+        }
+
+        function handleSaveExtraPickup(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSaveExtraPickup');
+            const customer = document.getElementById('extraPickupCustomerSelect').value;
+            const reason = document.getElementById('extraPickupReason').value;
+            const pieces = parseInt(document.getElementById('extraPickupPieces').value) || 1;
+            const description = document.getElementById('extraPickupDescription').value.trim();
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Registrazione...';
+
+            fetch('@Url.Action("AddPickup", "Shipping")', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    TourCode: tourCode,
+                    Customer: customer,
+                    Reason: reason,
+                    Pieces: pieces,
+                    ItemDescription: description,
+                    DriverName: driverName
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-save me-1"></i>Registra Ritiro Extra';
+                if (data.success) {
+                    playSuccessBeep();
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    playWarningBeep();
+                    alert(data.message);
+                }
+            })
+            .catch(err => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-save me-1"></i>Registra Ritiro Extra';
+                alert("Errore di rete: " + err);
+            });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        // ==========================================
+        // ARCHIVIO & CALENDARIO DEVICE AUTISTA
+        // ==========================================
+        var driverArchiveLoaded = false;
+
+        function initDriverArchive() {
+            if (!driverArchiveLoaded) {
+                driverArchiveLoaded = true;
+                // Default: mostra i giri futuri pianificati
+                switchCalView('future');
+            }
+        }
+
+        function loadDriverArchiveToday() {
+            const today = new Date();
+            const pad = n => n < 10 ? '0' + n : n;
+            const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+            document.getElementById('driverArchiveDateInput').value = todayStr;
+            fetchDriverDayArchive(todayStr);
+        }
+
+        function shiftDriverArchiveDate(delta) {
+            const input = document.getElementById('driverArchiveDateInput');
+            let cur = new Date(input.value || '@deliveryDate');
+            if (isNaN(cur.getTime())) cur = new Date();
+            cur.setDate(cur.getDate() + delta);
+            const pad = n => n < 10 ? '0' + n : n;
+            const newDateStr = `${cur.getFullYear()}-${pad(cur.getMonth() + 1)}-${pad(cur.getDate())}`;
+            input.value = newDateStr;
+            fetchDriverDayArchive(newDateStr);
+        }
+
+        function fetchDriverDayArchive(dateStr) {
+            const container = document.getElementById('driverArchiveCardsContainer');
+            container.innerHTML = `
+                <div class="mobile-card p-4 text-center text-white-50">
+                    <div class="spinner-border text-info mb-2" role="status"></div>
+                    <div>Caricamento consegne e ritiri del ${dateStr}...</div>
+                </div>
+            `;
+
+            fetch(`@Url.Action("GetDayArchiveDetails", "Shipping")?date=${dateStr}&tourCode=${encodeURIComponent(tourCode)}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success && data.data) {
+                        renderDriverDayArchive(data.data);
+                    } else {
+                        container.innerHTML = `
+                            <div class="mobile-card p-4 text-center text-warning">
+                                <i class="bi bi-exclamation-triangle fs-3 d-block mb-2"></i>
+                                <div>${data.message || 'Errore durante il recupero dei dati'}</div>
+                            </div>
+                        `;
+                    }
+                })
+                .catch(err => {
+                    container.innerHTML = `
+                        <div class="mobile-card p-4 text-center text-danger">
+                            <i class="bi bi-wifi-off fs-3 d-block mb-2"></i>
+                            <div>Errore di rete: ${err}</div>
+                        </div>
+                    `;
+                });
+        }
+
+        function renderDriverDayArchive(dayData) {
+            document.getElementById('driverArchiveDateFormatted').innerText = dayData.formattedDate;
+            const container = document.getElementById('driverArchiveCardsContainer');
+            container.innerHTML = '';
+
+            if (!dayData.tours || dayData.tours.length === 0) {
+                container.innerHTML = `
+                    <div class="mobile-card p-4 text-center text-white-50">
+                        <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                        <h6 class="text-white fw-bold">Nessun giro registrato</h6>
+                        <p class="small mb-0">Non risultano carichi o ritiri per la data ${dayData.selectedDate} sul giro ${tourCode}.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            dayData.tours.forEach((t, idx) => {
+                const isCompleted = (t.status === 'Completato' || (t.totalColli > 0 && t.loadedColli === t.totalColli));
+                const statusBadge = isCompleted 
+                    ? '<span class="badge bg-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>COMPLETATO</span>'
+                    : (t.status === 'Archiviato' 
+                        ? '<span class="badge bg-secondary fw-bold"><i class="bi bi-archive me-1"></i>ARCHIVIATO</span>' 
+                        : '<span class="badge bg-warning text-dark fw-bold"><i class="bi bi-hourglass-split me-1"></i>IN CORSO</span>');
+
+                let customersHtml = '';
+                if (t.customers && t.customers.length > 0) {
+                    customersHtml = t.customers.map(c => `
+                        <div class="p-2 mb-2 rounded bg-dark bg-opacity-60 border border-secondary border-opacity-30">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge ${c.sequenceOrder === 1 ? 'bg-primary' : 'bg-secondary'} font-mono me-1">#${c.sequenceOrder}</span>
+                                    <strong class="text-white">${escapeHtml(c.customer)}</strong>
+                                    ${c.destination ? `<div class="small text-white-50"><i class="bi bi-geo-alt me-1 text-danger"></i>${escapeHtml(c.destination)}</div>` : ''}
+                                </div>
+                                <div class="text-end font-mono">
+                                    <span class="${c.loadedColli === c.totalColli && c.totalColli > 0 ? 'text-success fw-bold' : 'text-warning'}">${c.loadedColli}/${c.totalColli}</span>
+                                    <div class="small text-white-50" style="font-size:0.65rem;">colli</div>
+                                </div>
+                            </div>
+                            ${c.notes ? `<div class="small text-warning mt-1"><i class="bi bi-pin-angle-fill me-1"></i>${escapeHtml(c.notes)}</div>` : ''}
+                            
+                            <!-- Lista colli cliente -->
+                            <div class="mt-2 pt-1 border-top border-secondary border-opacity-20">
+                                ${c.items.map(item => `
+                                    <div class="d-flex justify-content-between align-items-center py-1 small" style="font-size: 0.76rem;">
+                                        <div class="text-truncate" style="max-width: 220px;">
+                                            <i class="bi ${item.isLoaded ? 'bi-check-circle-fill text-success' : 'bi-dash-circle text-white-50'} me-1"></i>
+                                            <span class="${item.isLoaded ? 'text-white' : 'text-white-50'}">${escapeHtml(item.itemDescription)}</span>
+                                            <span class="font-mono text-info ms-1">(${item.barcode})</span>
+                                        </div>
+                                        <div class="font-mono text-white-50 text-end" style="font-size:0.7rem;">
+                                            ${item.isLoaded ? item.loadedAt : '<span class="text-danger">Mancante</span>'}
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    customersHtml = '<div class="small text-white-50 italic">Nessun cliente registrato in questo giro.</div>';
+                }
+
+                let pickupsHtml = '';
+                if (t.pickups && t.pickups.length > 0) {
+                    pickupsHtml = t.pickups.map(p => `
+                        <div class="p-2 mb-2 rounded ${p.isCompleted ? 'bg-success bg-opacity-10 border border-success border-opacity-30' : 'bg-warning bg-opacity-10 border border-warning border-opacity-30'}">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge ${p.isCompleted ? 'bg-success' : 'bg-warning text-dark'} fw-bold me-1">
+                                        ${p.isCompleted ? 'EFFETTUATO' : 'DA FARE'}
+                                    </span>
+                                    <strong class="text-white">${escapeHtml(p.customer)}</strong>
+                                </div>
+                                <span class="badge bg-dark border border-secondary text-info font-mono">${p.pieces} pz</span>
+                            </div>
+                            <div class="small text-white-75 mt-1">
+                                <i class="bi bi-box me-1"></i>${escapeHtml(p.itemDescription || p.reason)}
+                            </div>
+                            ${p.officeNotes ? `<div class="small text-warning mt-1"><i class="bi bi-info-circle me-1"></i>Nota ufficio: ${escapeHtml(p.officeNotes)}</div>` : ''}
+                            ${p.completedAt ? `<div class="small text-success mt-1"><i class="bi bi-check2 me-1"></i>Registrato a bordo il ${p.completedAt} da ${escapeHtml(p.completedBy || 'Autista')}</div>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    pickupsHtml = '<div class="small text-white-50 italic">Nessun ritiro registrato per questo giro.</div>';
+                }
+
+                const cardEl = document.createElement('div');
+                cardEl.className = 'mobile-card p-3 mb-3';
+                cardEl.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-start mb-2 pb-2 border-bottom border-secondary border-opacity-30">
+                        <div>
+                            <div class="d-flex align-items-center gap-2 mb-1">
+                                <span class="fw-extrabold text-info font-mono fs-5">🚚 ${escapeHtml(t.tourCode)}</span>
+                                ${statusBadge}
+                            </div>
+                            <div class="small text-white-50">
+                                Data: <strong class="text-white">${t.deliveryDate}</strong>
+                                ${t.driverName ? ` • Autista: <span class="text-info">${escapeHtml(t.driverName)}</span>` : ''}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- METRICHE SINTETICHE -->
+                    <div class="row g-2 mb-3 text-center">
+                        <div class="col-4">
+                            <div class="p-2 rounded bg-dark bg-opacity-70 border border-secondary border-opacity-30">
+                                <div class="small text-white-50" style="font-size:0.68rem;">COLLI</div>
+                                <div class="fs-6 fw-bold font-mono ${t.loadedColli === t.totalColli && t.totalColli > 0 ? 'text-success' : 'text-warning'}">${t.loadedColli}/${t.totalColli}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded bg-dark bg-opacity-70 border border-secondary border-opacity-30">
+                                <div class="small text-white-50" style="font-size:0.68rem;">CLIENTI</div>
+                                <div class="fs-6 fw-bold font-mono text-white">${t.totalCustomers}</div>
+                            </div>
+                        </div>
+                        <div class="col-4">
+                            <div class="p-2 rounded bg-dark bg-opacity-70 border border-secondary border-opacity-30">
+                                <div class="small text-white-50" style="font-size:0.68rem;">RITIRI</div>
+                                <div class="fs-6 fw-bold font-mono ${t.completedPickups === t.totalPickups && t.totalPickups > 0 ? 'text-success' : (t.totalPickups > 0 ? 'text-warning' : 'text-white-50')}">${t.completedPickups}/${t.totalPickups}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    ${t.notes ? `
+                        <div class="p-2 rounded bg-warning bg-opacity-10 border border-warning border-opacity-30 small text-warning mb-3">
+                            <strong>Note archiviazione:</strong> ${escapeHtml(t.notes)}
+                        </div>
+                    ` : ''}
+
+                    <!-- DETTAGLIO COLLASSABILE -->
+                    <button class="btn btn-outline-info w-100 py-2 fw-bold d-flex align-items-center justify-content-center gap-2" type="button" data-bs-toggle="collapse" data-bs-target="#collapseTourDetail_${idx}">
+                        <i class="bi bi-list-nested"></i>
+                        <span>Dettaglio Colli & Ritiri Fatti</span>
+                    </button>
+
+                    <div class="collapse mt-3" id="collapseTourDetail_${idx}">
+                        <div class="mb-3">
+                            <h6 class="text-info fw-bold small text-uppercase mb-2">
+                                <i class="bi bi-box-seam me-1"></i>Colli Spediti per Cliente
+                            </h6>
+                            ${customersHtml}
+                        </div>
+
+                        <div>
+                            <h6 class="text-warning fw-bold small text-uppercase mb-2">
+                                <i class="bi bi-arrow-down-left-square me-1"></i>Ritiri Eseguiti
+                            </h6>
+                            ${pickupsHtml}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(cardEl);
+            });
+        }
+
+        // AGGIORNAMENTO REALTIME SENZA F5
+        setInterval(() => {
+            // Evita l'aggiornamento se ci sono modali aperte o se l'utente sta digitando
+            if (document.querySelector('.modal.show')) return;
+            const active = document.activeElement;
+            if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT')) return;
+
+            fetch(window.location.href)
+                .then(res => res.text())
+                .then(html => {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(html, 'text/html');
+                    
+                    // Sostituisci solo le liste per non distruggere lo scanner
+                    const summary = document.getElementById('summaryCustomerList');
+                    if(summary && doc.getElementById('summaryCustomerList')) summary.innerHTML = doc.getElementById('summaryCustomerList').innerHTML;
+                    
+                    const offcanvasCust = document.getElementById('offcanvasCustomerList');
+                    if(offcanvasCust && doc.getElementById('offcanvasCustomerList')) offcanvasCust.innerHTML = doc.getElementById('offcanvasCustomerList').innerHTML;
+                    
+                    const ritiri = document.getElementById('content-ritiri');
+                    if(ritiri && doc.getElementById('content-ritiri')) ritiri.innerHTML = doc.getElementById('content-ritiri').innerHTML;
+                    
+                    const archivio = document.getElementById('content-archivio');
+                    if(archivio && doc.getElementById('content-archivio')) archivio.innerHTML = doc.getElementById('content-archivio').innerHTML;
+                    
+                    const bannerConsegne = document.getElementById('tourDeliveredBanner_consegne');
+                    if(bannerConsegne && doc.getElementById('tourDeliveredBanner_consegne')) bannerConsegne.innerHTML = doc.getElementById('tourDeliveredBanner_consegne').innerHTML;
+                    
+                    const bannerRitiri = document.getElementById('tourDeliveredBanner_ritiri');
+                    if(bannerRitiri && doc.getElementById('tourDeliveredBanner_ritiri')) bannerRitiri.innerHTML = doc.getElementById('tourDeliveredBanner_ritiri').innerHTML;
+                    
+                    const scannerSec = document.getElementById('scannerSection');
+                    if(scannerSec) {
+                        const newScannerSec = doc.getElementById('scannerSection');
+                        if (newScannerSec) {
+                            scannerSec.innerHTML = newScannerSec.innerHTML;
+                        } else {
+                            scannerSec.innerHTML = '';
+                        }
+                    }
+                    
+                    // Aggiorna badge
+                    const badgeDel = document.getElementById('badgeDeliveryCount');
+                    if(badgeDel && doc.getElementById('badgeDeliveryCount')) badgeDel.innerHTML = doc.getElementById('badgeDeliveryCount').innerHTML;
+                    
+                    const badgePic = document.getElementById('badgePickupCount');
+                    if(badgePic && doc.getElementById('badgePickupCount')) badgePic.innerHTML = doc.getElementById('badgePickupCount').innerHTML;
+                    
+                    // Aggiorna header
+                    const header = document.querySelector('header');
+                    if(header && doc.querySelector('header')) header.innerHTML = doc.querySelector('header').innerHTML;
+                })
+                .catch(err => console.error('Errore realtime:', err));
+        }, 3000);
+    </script>
+</body>
+</html>
