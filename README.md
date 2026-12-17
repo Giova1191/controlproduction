@@ -7,7 +7,7 @@
 
 **Production Hub** è una suite **MES (Manufacturing Execution System)** client-server progettata e sviluppata per il monitoraggio in tempo reale delle postazioni produttive, il tracciamento delle ore lavorate e delle pause, e la supervisione centralizzata dei reparti.
 
-> **Nota per i Recruiter / Reviewer:**  
+> **Nota sulla configurazione:**  
 > Questo repository contiene una versione pubblica e sanitizzata di un sistema **realmente utilizzato in ambiente produttivo**. Tutte le stringhe di connessione, gli indirizzi server, i nomi dei database aziendali e le credenziali sono stati rimossi ed esclusi tramite `.gitignore`; sono inclusi file di esempio (`appsettings.example.json`, `DbConfig.example.cs`) e uno script di setup locale (`setup_test_db.ps1`) per testare l'intera suite su SQL Server LocalDB.
 
 ---
