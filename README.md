@@ -76,7 +76,7 @@ controlproduction/
 │   ├── LoginForm.cs                 # Schermata login, check aggiornamenti e telemetria
 │   ├── MainForm.cs                  # Gestione turno, pause, heartbeat e auto-logout
 │   └── DbConfig.example.cs          # Template configurazione stringa di connessione e versione
-├── doctutorial/                     # Manuale utente, guida sviluppatore e note di staging
+├── doctutorial/                     # Manuale utente dell'applicazione
 ├── setup_test_db.ps1                # Script PowerShell per creare e popolare il DB demo su LocalDB
 ├── Avvia_Tutto.bat                  # Avvio rapido locale di Dashboard + Client
 └── README.md
