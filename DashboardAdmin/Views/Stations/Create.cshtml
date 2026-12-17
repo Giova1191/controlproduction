@@ -1,0 +1,67 @@
+@model DashboardAdmin.Controllers.StationModel
+@{
+    ViewData["Title"] = "Nuova Postazione";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="d-flex align-items-center mb-4">
+            <a href="~/Stations" class="btn btn-outline-secondary me-3"><i class="bi bi-arrow-left"></i></a>
+            <h1 class="h3 text-white fw-bold mb-0">Configura Nuova Postazione</h1>
+        </div>
+
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-body p-4">
+                <form asp-action="Create" method="post">
+                    <div class="mb-4 text-center">
+                        <i class="bi bi-cpu-fill text-info display-4"></i>
+                        <p class="text-muted mt-2">Inserisci i dettagli tecnici della postazione di lavoro</p>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Nome Postazione</label>
+                        <input type="text" name="Name" class="form-control bg-dark text-white border-secondary" placeholder="es. TAGLIO LASER 1" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">ID Nome PC (Hardware)</label>
+                        <input type="text" name="PcName" class="form-control bg-dark text-white border-secondary" placeholder="es. DESKTOP-OFFICINA-01">
+                        <div class="form-text text-muted">Identificativo del computer assegnato</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Reparto / Settore</label>
+                        <select name="Department" class="form-select bg-dark text-white border-secondary">
+                            <option value="Produzione">Produzione</option>
+                            <option value="Taglio">Taglio</option>
+                            <option value="Assemblaggio">Assemblaggio</option>
+                            <option value="Verniciatura">Verniciatura</option>
+                            <option value="Controllo Qualità">Controllo Qualità</option>
+                            <option value="Ufficio Tecnico">Ufficio Tecnico</option>
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label text-white fw-bold">Logout Automatico (Minuti)</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-dark border-secondary text-white"><i class="bi bi-clock-history"></i></span>
+                            <input type="number" name="AutoLogoutMinutes" class="form-control bg-dark text-white border-secondary" value="480" min="1" max="1440" required title="Dopo quanti minuti di inattività forzare il logout dell'operatore">
+                        </div>
+                        <div class="form-text text-muted">Valore consigliato: 480 minuti (8 ore)</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <div class="form-check form-switch p-3 bg-dark bg-opacity-50 rounded">
+                            <input class="form-check-input ms-0 me-3" type="checkbox" name="IsActive" id="isActive" checked value="true">
+                            <label class="form-check-label text-white fw-bold" for="isActive">Postazione Attiva</label>
+                        </div>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary p-3 fw-bold"><i class="bi bi-save me-2"></i>SALVA CONFIGURAZIONE</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

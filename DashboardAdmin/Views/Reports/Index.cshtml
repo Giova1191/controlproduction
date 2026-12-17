@@ -1,0 +1,226 @@
+@model IEnumerable<DashboardAdmin.Controllers.SessionReportViewModel>
+@{
+    ViewData["Title"] = "Reportistica MES";
+}
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 text-white fw-bold"><i class="bi bi-graph-up-arrow me-2 text-info"></i>Analisi Produzione e Log Sessioni</h1>
+    <div class="print-hide">
+        <button class="btn btn-outline-success me-2" onclick="exportToExcel()"><i class="bi bi-file-earmark-excel me-2"></i>Excel</button>
+        <button class="btn btn-outline-danger me-2" onclick="exportToPDF()"><i class="bi bi-file-earmark-pdf me-2"></i>PDF</button>
+        <button class="btn btn-light" onclick="window.print()"><i class="bi bi-printer me-2"></i>Stampa</button>
+    </div>
+</div>
+
+<!-- Filtri - TESTO BIANCO AD ALTA VISIBILITÀ -->
+<div class="card border-0 bg-dark bg-opacity-50 mb-4 print-hide">
+    <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label text-white">Dal giorno</label>
+                <input type="date" name="fromDate" value="@ViewBag.FromDate" class="form-control bg-dark text-white border-secondary">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label text-white">Al giorno</label>
+                <input type="date" name="toDate" value="@ViewBag.ToDate" class="form-control bg-dark text-white border-secondary">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-white">Operatore</label>
+                @Html.DropDownList("operatorName", (List<SelectListItem>)ViewBag.Operators, new { @class = "form-select bg-dark text-white border-secondary" })
+            </div>
+            <div class="col-md-3">
+                <label class="form-label text-white">Postazione / Macchina</label>
+                @Html.DropDownList("station", (List<SelectListItem>)ViewBag.Stations, new { @class = "form-select bg-dark text-white border-secondary" })
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100" title="Cerca"><i class="bi bi-search"></i> Applica</button>
+                <a href="~/Reports" class="btn btn-outline-secondary" title="Reset"><i class="bi bi-arrow-counterclockwise"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TABS -->
+<ul class="nav nav-tabs border-secondary mb-4 print-hide" id="reportTabs" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active bg-transparent text-info border-secondary border-bottom-0" id="summary-tab" data-bs-toggle="tab" data-bs-target="#summary" type="button">
+            <i class="bi bi-collection me-2"></i>Riepilogo Totali
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link bg-transparent text-white border-secondary border-bottom-0" id="details-tab" data-bs-toggle="tab" data-bs-target="#details" type="button" style="opacity: 0.7;">
+            <i class="bi bi-list-ul me-2"></i>Dettaglio Log
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="reportTabsContent">
+    <div class="tab-pane fade show active" id="summary" role="tabpanel">
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-body p-0">
+                <table class="table table-dark table-hover mb-0" id="summaryTable">
+                    <thead>
+                        <tr class="text-info">
+                            <th class="ps-4">Operatore</th>
+                            <th>Postazioni Utilizzate</th>
+                            <th>N° Sessioni</th>
+                            <th class="text-end pe-4">Totale Lavorato (Ore Netto)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{ var grouped = Model.GroupBy(x => x.OperatorName); }
+                        @foreach (var g in grouped) {
+                            var totalMinutes = g.Sum(x => x.DurationMinutes);
+                            var hours = (int)(totalMinutes / 60);
+                            var mins = (int)(totalMinutes % 60);
+                            <tr>
+                                <td class="ps-4"><strong class="text-white">@g.Key</strong></td>
+                                <td class="text-info fw-bold">
+                                    @{
+                                        var stations = g.Select(x => x.Station).Where(s => !string.IsNullOrEmpty(s)).Distinct();
+                                        @string.Join(", ", stations.Any() ? stations : new[] { "N/D" })
+                                    }
+                                </td>
+                                <td class="text-white">@g.Count()</td>
+                                <td class="text-end pe-4 fw-bold text-success">@hours h @mins m</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="mt-3 text-white opacity-75 small fw-light">
+            <i class="bi bi-info-circle me-1 text-info"></i> Questa vista raggruppa tutti i dati dell'operatore per darti un totale pulito senza duplicati.
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="details" role="tabpanel">
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-body p-0">
+                <table class="table table-dark table-hover mb-0" id="reportTable">
+                    <thead>
+                        <tr>
+                            <th class="ps-4">Data Inizio</th>
+                            <th>Ora Fine</th>
+                            <th>Operatore</th>
+                            <th>Postazione</th>
+                            <th>Pause Rilevate</th>
+                            <th>Tempo Netto</th>
+                            <th class="text-end pe-4">Stato</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var session in Model) {
+                            <tr>
+                                <td class="ps-4">@session.LoginTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@(session.LogoutTime?.ToString("HH:mm") ?? "-- IN CORSO --")</td>
+                                <td class="text-white fw-bold">@session.OperatorName</td>
+                                <td class="text-info">@session.Station</td>
+                                <td>
+                                    @if (session.Pauses.Any())
+                                    {
+                                        @foreach (var p in session.Pauses)
+                                        {
+                                            <span class="badge bg-warning-soft text-warning border border-warning border-opacity-20 me-1 mb-1 d-inline-flex align-items-center" style="font-size: 0.72rem; font-weight: 600; padding: 4px 8px;">
+                                                <i class="bi bi-pause-fill me-1"></i>@p.FormattedInterval@(!string.IsNullOrEmpty(p.Reason) ? " - " + p.Reason : "")
+                                            </span>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-white-50 small">-</span>
+                                    }
+                                </td>
+                                <td class="fw-bold text-success">@session.Duration</td>
+                                <td class="text-end pe-4"><span class="badge bg-secondary opacity-75">@session.ReasonLogout</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .bg-warning-soft { background: rgba(245, 158, 11, 0.1); }
+</style>
+
+@section Scripts {
+    <script>
+        // Gestione persistenza Tab attivo dopo il reload
+        $(document).ready(function() {
+            var activeTab = localStorage.getItem('activeReportTab');
+            if (activeTab) {
+                var tabTrigger = new bootstrap.Tab(document.getElementById(activeTab));
+                tabTrigger.show();
+            }
+
+            // Salva il tab quando viene cambiato
+            $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+                localStorage.setItem('activeReportTab', e.target.id);
+            });
+        });
+
+        // AGGIORNAMENTO AUTOMATICO DEI REPORT IN BACKGROUND (FLUIDO E SENZA SFARFALLIO)
+        function updateReportsData() {
+            // Effettua la fetch della stessa pagina con i filtri attuali
+            fetch(window.location.href)
+                .then(res => res.text())
+                .then(html => {
+                    let parser = new DOMParser();
+                    let doc = parser.parseFromString(html, 'text/html');
+
+                    // 1. Aggiorna la tabella del Riepilogo Totali
+                    let newSummary = doc.querySelector('#summaryTable tbody');
+                    let currentSummary = document.querySelector('#summaryTable tbody');
+                    if (newSummary && currentSummary) {
+                        currentSummary.innerHTML = newSummary.innerHTML;
+                    }
+
+                    // 2. Aggiorna la tabella del Dettaglio Log (con le nuove pause rilevate)
+                    let newReport = doc.querySelector('#reportTable tbody');
+                    let currentReport = document.querySelector('#reportTable tbody');
+                    if (newReport && currentReport) {
+                        currentReport.innerHTML = newReport.innerHTML;
+                    }
+                })
+                .catch(err => console.error('Errore durante il refresh automatico dei report:', err));
+        }
+
+        // Rileva la frequenza di aggiornamento dalle impostazioni di localStorage (default 3s)
+        var refreshInterval = parseInt(localStorage.getItem('refreshRate'));
+        if (isNaN(refreshInterval)) {
+            refreshInterval = 3000;
+        }
+
+        if (refreshInterval > 0) {
+            setInterval(updateReportsData, refreshInterval);
+        }
+
+        function exportToExcel() {
+            var activeTab = document.querySelector('.tab-pane.show.active table');
+            var wb = XLSX.utils.table_to_book(activeTab, { sheet: "MES Report" });
+            XLSX.writeFile(wb, "Report_MES_" + new Date().toISOString().split('T')[0] + ".xlsx");
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            var activeTableId = '#' + document.querySelector('.tab-pane.show.active table').id;
+            
+            doc.text("Analisi Produzione MES", 14, 15);
+            doc.autoTable({
+                html: activeTableId,
+                startY: 25,
+                theme: 'grid',
+                headStyles: { fillColor: [41, 128, 185] }
+            });
+            doc.save("Report_MES.pdf");
+        }
+    </script>
+}

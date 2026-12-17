@@ -1,0 +1,271 @@
+@{
+    ViewData["Title"] = "Distinta e Costo Prodotto";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Calcolo Costo di Prodotto (Timestamps MES)</h1>
+    <button class="btn btn-outline-light print-hide" onclick="window.print()"><i class="bi bi-printer me-2"></i>Stampa Report Finale</button>
+</div>
+
+<!-- BANNER FUNZIONE IN VIA DI SVILUPPO -->
+<div class="alert border-0 shadow-lg text-center p-3 mb-4 position-relative overflow-hidden print-hide" style="background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(239, 68, 68, 0.15)); border: 1px solid rgba(245, 158, 11, 0.3) !important; border-radius: 16px;">
+    <div class="d-flex align-items-center justify-content-center gap-3 position-relative z-1">
+        <span class="spinner-grow spinner-grow-sm text-warning" role="status" aria-hidden="true"></span>
+        <h4 class="mb-0 text-warning fw-bold letter-spacing-1 text-uppercase" style="font-size: 1.3rem; text-shadow: 0 0 10px rgba(245, 158, 11, 0.4);">
+            ⚠️ FUNZIONE IN VIA DI SVILUPPO ⚠️
+        </h4>
+        <span class="spinner-grow spinner-grow-sm text-warning" role="status" aria-hidden="true"></span>
+    </div>
+    <p class="text-white-50 mb-0 mt-2" style="font-size: 0.85rem;">
+        La pagina è attualmente abilitata in modalità di test. Puoi liberamente inserire orari e costi per simulare e testare la consuntivazione prima del rilascio finale.
+    </p>
+</div>
+
+<div class="row g-4 print-hide">
+    <div class="col-12">
+        <div class="card border-0 bg-dark bg-opacity-50">
+            <div class="card-header bg-transparent border-bottom border-secondary py-3 d-flex align-items-center">
+                <h5 class="mb-0 text-white"><i class="bi bi-box-seam text-info me-2"></i>Dati Prodotto</h5>
+                <input type="text" class="form-control w-25 ms-3 bg-secondary text-white border-0" placeholder="Nome Prodotto (es. Zanzariera)" id="productName">
+            </div>
+            <div class="card-body">
+                <p class="text-white-50 small mb-4">Inserisci gli orari di Inizio e Fine effettivi per le 4 fasi (simulando l'acquisizione dal MES ufficiale). Il sistema calcolerà il delta in minuti/secondi e applicherà i costi.</p>
+                
+                <div class="row fw-bold text-light mb-2 text-center" style="opacity: 0.85;">
+                    <div class="col-1">Fase</div>
+                    <div class="col-3">Postazione / Macchinario</div>
+                    <div class="col-3">Risorsa Umana (Operatore)</div>
+                    <div class="col-2">Orario Inizio</div>
+                    <div class="col-2">Orario Fine</div>
+                </div>
+
+                <!-- FASE 1 -->
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-1 text-center"><span class="badge bg-secondary p-2">Fase 1</span></div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="mac1">
+                            <option value="25.00">Taglio Laser 1 (€ 25/h)</option>
+                            <option value="18.50">Assemblaggio A (€ 18.5/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="usr1">
+                            <option value="22.50">Mario Rossi (€ 22.50/h)</option>
+                            <option value="15.00">Luigi Verdi (€ 15.00/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="start1"></div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="end1"></div>
+                </div>
+
+                <!-- FASE 2 -->
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-1 text-center"><span class="badge bg-secondary p-2">Fase 2</span></div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="mac2">
+                            <option value="25.00">Taglio Laser 1 (€ 25/h)</option>
+                            <option value="18.50">Assemblaggio A (€ 18.5/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="usr2">
+                            <option value="22.50">Mario Rossi (€ 22.50/h)</option>
+                            <option value="15.00">Luigi Verdi (€ 15.00/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="start2"></div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="end2"></div>
+                </div>
+
+                <!-- FASE 3 -->
+                <div class="row g-2 align-items-center mb-3">
+                    <div class="col-1 text-center"><span class="badge bg-secondary p-2">Fase 3</span></div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="mac3">
+                            <option value="25.00">Taglio Laser 1 (€ 25/h)</option>
+                            <option value="18.50">Assemblaggio A (€ 18.5/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="usr3">
+                            <option value="22.50">Mario Rossi (€ 22.50/h)</option>
+                            <option value="15.00">Luigi Verdi (€ 15.00/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="start3"></div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="end3"></div>
+                </div>
+
+                <!-- FASE 4 -->
+                <div class="row g-2 align-items-center mb-4">
+                    <div class="col-1 text-center"><span class="badge bg-secondary p-2">Fase 4</span></div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="mac4">
+                            <option value="25.00">Taglio Laser 1 (€ 25/h)</option>
+                            <option value="18.50">Assemblaggio A (€ 18.5/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-3">
+                        <select class="form-select bg-dark text-white border-secondary" id="usr4">
+                            <option value="22.50">Mario Rossi (€ 22.50/h)</option>
+                            <option value="15.00">Luigi Verdi (€ 15.00/h)</option>
+                            <option value="0" selected>-- Nessuna --</option>
+                        </select>
+                    </div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="start4"></div>
+                    <div class="col-2"><input type="time" step="1" class="form-control bg-dark text-white border-secondary text-center" id="end4"></div>
+                </div>
+
+                <div class="text-center mt-4">
+                    <button class="btn btn-primary btn-lg px-5" onclick="calculateCosts()"><i class="bi bi-magic me-2"></i>Calcola Tempo Effettivo e Genera Report</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- REPORT STAMPABILE (Visibile dopo il calcolo) -->
+<div class="row mt-5 d-none" id="reportSection">
+    <div class="col-12">
+        <h3 class="mb-4 text-center border-bottom border-secondary pb-3">REPORT COSTO CONSUNTIVO: <span id="lblProdName" class="text-info"></span></h3>
+        
+        <div class="row">
+            <div class="col-md-8">
+                <table class="table table-dark table-bordered border-secondary">
+                    <thead class="table-active">
+                        <tr>
+                            <th>Fase</th>
+                            <th>Tempo Calcolato</th>
+                            <th>Costo Macchina</th>
+                            <th>Costo Uomo</th>
+                            <th class="text-end">Costo Totale Fase</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportTableBody">
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-active fs-5">
+                            <td colspan="4" class="text-end fw-bold">COSTO TOTALE DI PRODUZIONE:</td>
+                            <td class="text-end fw-bold text-success" id="lblGrandTotal">€ 0.00</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="col-md-4">
+                <div class="card bg-transparent border-secondary">
+                    <div class="card-header border-secondary text-center">Spaccato Costi Prodotto</div>
+                    <div class="card-body d-flex justify-content-center">
+                        <div id="productMiniChart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script>
+        var miniChartInstance = null;
+
+        function getMinutesDiff(startStr, endStr) {
+            if (!startStr || !endStr) return 0;
+            // Aggiungiamo una data fittizia per poter calcolare la differenza
+            const dStart = new Date("2000-01-01T" + startStr);
+            const dEnd = new Date("2000-01-01T" + endStr);
+            let diffMs = dEnd - dStart;
+            if (diffMs < 0) {
+                // Se fine è dopo mezzanotte
+                diffMs += 24 * 60 * 60 * 1000;
+            }
+            return diffMs / 60000; // Ritorna minuti (con decimali)
+        }
+
+        function calculateCosts() {
+            const prodName = document.getElementById("productName").value || "Prodotto Senza Nome";
+            document.getElementById("lblProdName").innerText = prodName.toUpperCase();
+
+            let grandTotal = 0;
+            let totalMachineCost = 0;
+            let totalUserCost = 0;
+
+            const tbody = document.getElementById("reportTableBody");
+            tbody.innerHTML = "";
+
+            let hasValidData = false;
+
+            for (let i = 1; i <= 4; i++) {
+                const start = document.getElementById("start" + i).value;
+                const end = document.getElementById("end" + i).value;
+                const macCost = parseFloat(document.getElementById("mac" + i).value);
+                const usrCost = parseFloat(document.getElementById("usr" + i).value);
+
+                const minutes = getMinutesDiff(start, end);
+
+                if (minutes > 0 && (macCost > 0 || usrCost > 0)) {
+                    hasValidData = true;
+
+                    const mCostTot = (macCost / 60) * minutes;
+                    const uCostTot = (usrCost / 60) * minutes;
+                    const phaseTot = mCostTot + uCostTot;
+
+                    totalMachineCost += mCostTot;
+                    totalUserCost += uCostTot;
+                    grandTotal += phaseTot;
+
+                    // Add row
+                    const tr = document.createElement("tr");
+                    tr.innerHTML = `
+                        <td><strong>Fase ${i}</strong><br><small class="text-muted">${start} - ${end}</small></td>
+                        <td>${minutes.toFixed(2)} min</td>
+                        <td class="text-info">€ ${mCostTot.toFixed(2)}</td>
+                        <td class="text-warning">€ ${uCostTot.toFixed(2)}</td>
+                        <td class="text-end fw-bold">€ ${phaseTot.toFixed(2)}</td>
+                    `;
+                    tbody.appendChild(tr);
+                }
+            }
+
+            if (!hasValidData) {
+                alert("Inserisci almeno un orario di inizio/fine valido e seleziona le risorse.");
+                return;
+            }
+
+            document.getElementById("lblGrandTotal").innerText = `€ ${grandTotal.toFixed(2)}`;
+            document.getElementById("reportSection").classList.remove("d-none");
+
+            // Render Mini Chart
+            renderMiniChart(totalMachineCost, totalUserCost);
+        }
+
+        function renderMiniChart(machine, user) {
+            const options = {
+                chart: { type: 'pie', height: 250, background: 'transparent' },
+                theme: { mode: 'dark' },
+                series: [machine, user],
+                labels: ['Macchina (€)', 'Operatore (€)'],
+                colors: ['#0dcaf0', '#ffc107'],
+                stroke: { show: false },
+                legend: { position: 'bottom' },
+                dataLabels: {
+                    formatter: function (val, opts) {
+                        return "€ " + opts.w.globals.seriesTotals[opts.seriesIndex].toFixed(2)
+                    }
+                }
+            };
+
+            if (miniChartInstance) {
+                miniChartInstance.destroy();
+            }
+            miniChartInstance = new ApexCharts(document.querySelector("#productMiniChart"), options);
+            miniChartInstance.render();
+        }
+    </script>
+}

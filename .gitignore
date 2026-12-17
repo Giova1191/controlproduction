@@ -1,0 +1,13 @@
+[Bb]in/
+[Oo]bj/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+Distribuzione_Client/
+
+ProductionClient/DbConfig.cs
+DashboardAdmin/appsettings.json
+DashboardAdmin/appsettings.Development.json
+MySystem_Engine/
